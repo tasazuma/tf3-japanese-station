@@ -9,8 +9,9 @@ local KIND = layout.KIND
 local GROUND = layout.LEVEL.GROUND
 
 local function platformName(level, width)
-	local mid = (level == layout.LEVEL.ELEVATED) and "jpst_platform_elevated_island_" or "jpst_platform_island_"
-	return layout.moduleName(mid .. tostring(width))
+	local infix = (level == layout.LEVEL.ELEVATED) and "elevated_"
+		or (level == layout.LEVEL.HIGH) and "high_" or ""
+	return layout.moduleName("jpst_platform_" .. infix .. "island_" .. tostring(width))
 end
 local BUILDING_SMALL = layout.moduleName("jpst_building_small")
 local function brickBuildingName(size)
@@ -73,15 +74,16 @@ local function createTemplateFn(captureParams, params)
 	-- 1 = none, 2 = yes, 3 = yes without poles
 	local catenaryIdx = paramIndex(params.jpst_catenary, 2, 3)
 	local catenary = catenaryIdx >= 2
-	local level = (paramIndex(params.jpst_level, 1, 2) == 2) and layout.LEVEL.ELEVATED or GROUND
+	local LEVEL_BY_PARAM = { GROUND, layout.LEVEL.ELEVATED, layout.LEVEL.HIGH }
+	local level = LEVEL_BY_PARAM[paramIndex(params.jpst_level, 1, #LEVEL_BY_PARAM)]
 	local sidePlatforms = paramIndex(params.jpst_platformLayout, 2, 2) == 2
 	local platformWidth = PLATFORM_WIDTHS[paramIndex(params.jpst_platformWidth, 2, #PLATFORM_WIDTHS)]
 	local trackName = layout.trackModuleName(layout.TRACK_TYPES[typeIdx], catenary, level, catenaryIdx == 3)
-	-- 2F concourse is only for ground stations (it would cut through a viaduct)
+	-- 2F concourse clears ground stations and passes under 3F high viaducts (would cut through 2F elevated)
 	local passage = paramIndex(params.jpst_passage, 1, 3)
-	local concourse = level == GROUND and passage == 2
-	-- 高架下駅舎 is only for elevated stations
-	local underViaduct = level == layout.LEVEL.ELEVATED and passage == 3
+	local concourse = level ~= layout.LEVEL.ELEVATED and passage == 2
+	-- 高架下駅舎 is for elevated stations (2F and 3F)
+	local underViaduct = layout.isElevatedLevel(level) and passage == 3
 
 	-- 1 = none, 2 = about half in the middle, 3 = whole length
 	-- the middle roof keeps the parity of n so it sits symmetrically (segments are 40 m, no half steps)
@@ -168,7 +170,7 @@ local function addSlots(result, L, modules)
 	end
 
 	-- A row keeps one level: occupied rows only offer their own level, empty rows offer every level.
-	local ALL_LEVELS = { GROUND, layout.LEVEL.ELEVATED }
+	local ALL_LEVELS = { GROUND, layout.LEVEL.ELEVATED, layout.LEVEL.HIGH }
 	for row, segs in pairs(candidates) do
 		local w = layout.width(L, row)
 		local spacing = { w / 2, w / 2, 19.5, 19.5 }
@@ -211,22 +213,17 @@ local function addSlots(result, L, modules)
 		end
 	end
 
-	-- Forecourt slots of every size behind the station buildings (only where buildings stand):
-	-- 1F plazas on the ground, pedestrian decks (level 1) at DECK_Z over the same grid.
+	-- Forecourt slots of every size behind the station buildings (only where buildings stand, 1F only).
 	local C = layout.FORECOURT_CELL
-	for _, level in ipairs({ GROUND, layout.LEVEL.ELEVATED }) do
-		local z = (level == GROUND) and 0 or layout.DECK_Z
-		for _, side in ipairs({ layout.SIDE.MINUS_X, layout.SIDE.PLUS_X }) do
-			for seg, _ in pairs(level == GROUND and L.buildingAt[side] or L.segs) do
-				for d = 0, layout.FORECOURT_ROWS - 1 do
-					for h = 1, layout.FORECOURT_ROWS - d do
-						for w = 1, layout.MAX_FORECOURT_W do
-							local id = layout.encode(KIND.FORECOURT, level, layout.forecourtRow(side, d, w, h), seg)
-							if layout.forecourtFits(L, side, d, w, h, seg, id, level) then
-								local hx, hy = w * C / 2 - 0.5, h * C / 2 - 0.5
-								local tf = transf.mul(transf.transl(vec3.new(0, 0, z)), layout.forecourtTransf(L, side, seg, d, w, h, level))
-								addSlot(id, tf, layout.forecourtSlotType(w, h, level), { hx, hx, hy, hy })
-							end
+	for _, side in ipairs({ layout.SIDE.MINUS_X, layout.SIDE.PLUS_X }) do
+		for seg, _ in pairs(L.buildingAt[side]) do
+			for d = 0, layout.FORECOURT_ROWS - 1 do
+				for h = 1, layout.FORECOURT_ROWS - d do
+					for w = 1, layout.MAX_FORECOURT_W do
+						local id = layout.encode(KIND.FORECOURT, GROUND, layout.forecourtRow(side, d, w, h), seg)
+						if layout.forecourtFits(L, side, d, w, h, seg, id) then
+							local hx, hy = w * C / 2 - 0.5, h * C / 2 - 0.5
+							addSlot(id, layout.forecourtTransf(L, side, seg, d, w, h), layout.forecourtSlotType(w, h), { hx, hx, hy, hy })
 						end
 					end
 				end
@@ -243,9 +240,9 @@ local function addSlots(result, L, modules)
 			for seg = lo - layout.MAX_FORECOURT_W, hi + 1 do
 				for w = 1, layout.MAX_FORECOURT_W do
 					local id = layout.encode(KIND.FORECOURT, GROUND, layout.forecourtRow(side, 0, w, 1), seg)
-					if not addedSlots[id] and layout.forecourtFits(L, side, 0, w, 1, seg, id, GROUND, true) then
+					if not addedSlots[id] and layout.forecourtFits(L, side, 0, w, 1, seg, id, true) then
 						local hx, hy = w * C / 2 - 0.5, C / 2 - 0.5
-						addSlot(id, layout.forecourtTransf(L, side, seg, 0, w, 1), layout.forecourtSlotType(w, 1, GROUND), { hx, hx, hy, hy })
+						addSlot(id, layout.forecourtTransf(L, side, seg, 0, w, 1), layout.forecourtSlotType(w, 1), { hx, hx, hy, hy })
 					end
 				end
 			end
@@ -253,10 +250,12 @@ local function addSlots(result, L, modules)
 	end
 
 	for seg, _ in pairs(L.segs) do
-		local xL, xR = layout.segEdges(L, seg)
-		local half = (xR - xL) / 2 + 4
-		addSlot(layout.encode(KIND.CONCOURSE, GROUND, 0, seg), layout.concourseSlotTransf(L, seg),
-			layout.SLOT_TYPE[KIND.CONCOURSE], { half, half, layout.CONCOURSE_HALF_WIDTH, layout.CONCOURSE_HALF_WIDTH })
+		if layout.canHaveConcourse(L, seg) then
+			local xL, xR = layout.segEdges(L, seg)
+			local half = (xR - xL) / 2 + 4
+			addSlot(layout.encode(KIND.CONCOURSE, GROUND, 0, seg), layout.concourseSlotTransf(L, seg),
+				layout.SLOT_TYPE[KIND.CONCOURSE], { half, half, layout.CONCOURSE_HALF_WIDTH, layout.CONCOURSE_HALF_WIDTH })
+		end
 	end
 
 	-- Platform roofs (上家): one slot over every platform cell; zero spacing like vanilla roof slots,
@@ -296,8 +295,7 @@ local function addSlots(result, L, modules)
 		local kind, level, row, seg = layout.decode(id)
 		local tf
 		if kind == KIND.BUILDING or kind == KIND.FORECOURT then
-			local z = (kind == KIND.FORECOURT and level == layout.LEVEL.ELEVATED) and layout.DECK_Z or 0
-			tf = transf.transl(vec3.new(0, layout.segY(seg), z))
+			tf = transf.transl(vec3.new(0, layout.segY(seg), 0))
 		elseif kind == KIND.CONCOURSE then
 			tf = transf.transl(vec3.new(0, layout.segY(seg), layout.CONCOURSE_Z))
 		elseif kind == KIND.UNDER then

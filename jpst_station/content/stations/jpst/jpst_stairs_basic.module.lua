@@ -22,6 +22,7 @@ function data()
 		type = "jpst_stairs",
 		metadata = {
 			jpst_stairs = true,
+			jpst_stairs_dir = "down",
 			price = 30000,
 			maintenanceCost = 3000,
 		},

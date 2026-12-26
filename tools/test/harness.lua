@@ -739,7 +739,7 @@ local function fcCheck(label, m, expectIgnored, expectUnreachable)
 			local lx, ly = -f.w * 20 + 20 + 40 * i, -f.h * 20 + 20 + 40 * j
 			local x, y = tf[1] * lx + tf[5] * ly + tf[13], tf[2] * lx + tf[6] * ly + tf[14]
 			cells = cells + 1
-			if compAt(x, y, f.level == E and layout.DECK_Z or 0) ~= term then bad = bad + 1 end
+			if compAt(x, y, 0) ~= term then bad = bad + 1 end
 		end end
 	end
 	local ig = nIgnored(r)
@@ -856,11 +856,6 @@ for _, pat in ipairs({ "cross", "along", "through", "none" }) do
 	local expect = (pat == "cross" or pat == "through") and 0 or 4
 	fcCheck("lanes=" .. pat, m, 0, expect)
 end
--- 12) pedestrian deck (ペデストリアンデッキ): forecourt level 1 at DECK_Z
-print("== deck ==")
-local DZ = layout.DECK_Z
-local function dkid(side, d, w, h, seg) return layout.encode(K.FORECOURT, E, layout.forecourtRow(side, d, w, h), seg) end
-local DECK = function(w, h) return layout.moduleName(("jpst_deck_concrete_%dx%d"):format(w, h)) end
 local function nodesAt(r, x, y, z)
 	local n = 0
 	for _, ll in ipairs(r.cargoStation.laneLists) do
@@ -875,121 +870,6 @@ local function nodesAt(r, x, y, z)
 	end
 	return n
 end
--- world point of a local forecourt-frame point
-local function fcWorld(L, f, lx, ly)
-	local tf = layout.forecourtTransf(L, f.side, f.seg, f.d, f.w, f.h, f.level)
-	return tf[1] * lx + tf[5] * ly + tf[13], tf[2] * lx + tf[6] * ly + tf[14]
-end
--- a) ground + 2F concourse + small building: deck 1x1 over a paved 1x1; the deck joins the concourse at
---    the building front at 2F, and its stair foot lands on the plaza centre node
-do
-	local m = script.createTemplateFn({}, { jpst_length = 3, jpst_tracks = 2, jpst_passage = 2 })
-	m[dkid(MINUS, 0, 1, 1, 0)] = DECK(1, 1)
-	m[fcid(MINUS, 0, 1, 1, 0)] = PAVED(1, 1)
-	local r = fcCheck("deck + concourse + plaza", m, 0)
-	local L = r.jpst.layout
-	local b = L.buildings[L.buildingAt[MINUS][0]]
-	local compAt, compOfLane = components(r)
-	local term = compOfLane(r.cargoStation.station.terminals[1].personEdges[1][1] + 1)
-	local nFront = nodesAt(r, b.front, 0, DZ)
-	print(("   deck/concourse joint nodes=%d (deck %s)"):format(nFront, tostring(DZ == layout.CONCOURSE_Z)))
-	if nFront < 3 then print("FAIL deck does not meet the concourse at the building front") end
-	local f = L.forecourts[dkid(MINUS, 0, 1, 1, 0)]
-	local cx, cy = fcWorld(L, f, 0, 0)
-	if compAt(cx, cy, 0) ~= term or nodesAt(r, cx, cy, 0) < 4 then print("FAIL deck stair foot not on the plaza centre") end
-	-- without the plaza the stair foot is still a linkable lane end on the ground
-	m[fcid(MINUS, 0, 1, 1, 0)] = nil
-	local r2 = fcCheck("deck without plaza", m, 0)
-	local linkGround = 0
-	for _, ll in ipairs(r2.cargoStation.laneLists) do
-		if ll.linkable and ll.nodes[1] and math.abs(ll.nodes[1][1][3]) < 0.01 then linkGround = linkGround + 1 end
-	end
-	print("   linkable ground lanes", linkGround)
-end
--- b) brick over 3 segments + concourse: 2x2 deck and 1x1 decks (one two rows out, reached over the 2x2)
-for lvl = 1, 2 do
-	local m = script.createTemplateFn({}, { jpst_building = 2, jpst_length = 3, jpst_tracks = 4, jpst_level = lvl, jpst_passage = 2 })
-	local L0 = build({ modulesByName = m }).jpst.layout
-	local s0 = math.huge for s in pairs(L0.buildingAt[MINUS]) do s0 = math.min(s0, s) end
-	m[dkid(MINUS, 0, 2, 2, s0)] = DECK(2, 2)
-	m[dkid(MINUS, 0, 1, 1, s0 + 2)] = DECK(1, 1)
-	m[dkid(MINUS, 2, 1, 1, s0)] = DECK(1, 1)
-	m[fcid(MINUS, 0, 2, 2, s0)] = PAVED(2, 2)
-	m[fcid(MINUS, 2, 2, 1, s0 + 1)] = GREEN(2, 1)
-	fcCheck("lvl " .. lvl .. " brick3 + 3 decks + 2 plazas", m, 0)
-end
--- c) mixed depths on -X (small 17 / wood 20 / small): the plaza connector of every column must end on the
---    street lane of the building in that same column (column order is mirrored on the -X side)
-do
-	local m = script.createTemplateFn({}, { jpst_length = 3, jpst_tracks = 2, jpst_passage = 2 })
-	m[bid(MINUS, 1, -1)] = layout.moduleName("jpst_building_small")
-	m[bid(MINUS, 1, 1)] = "jpst_building_example::/stations/jpst_example/jpstx_building_wood.module"
-	m[fcid(MINUS, 0, 2, 1, 0)] = GREEN(2, 1)
-	m[dkid(MINUS, 0, 2, 1, -1)] = DECK(2, 1)
-	local r = fcCheck("mixed depths + deck", m, 0)
-	local L = r.jpst.layout
-	for s = 0, 1 do
-		local b = L.buildings[L.buildingAt[MINUS][s]]
-		local n = nodesAt(r, b.front - (b.depth - 3), layout.segY(s), 0)
-		if n < 3 then print("FAIL plaza connector misses the street lane of column", s, n) end
-	end
-end
--- d) both sides, elevated (no concourse: the deck goes down into the building hall)
-do
-	local m = script.createTemplateFn({}, { jpst_building = 2, jpst_length = 4, jpst_tracks = 4, jpst_level = 2 })
-	m[bid(PLUS, 4, -2)] = brick(4)
-	m[dkid(PLUS, 0, 1, 1, -2)] = DECK(1, 1)
-	m[dkid(PLUS, 0, 2, 1, 0)] = DECK(2, 1)
-	m[dkid(MINUS, 0, 2, 2, -1)] = DECK(2, 2)
-	fcCheck("elevated decks both sides", m, 0)
-end
--- e) a deck needs no building; two decks overlapping; a deck over a plaza is fine
-do
-	local m = script.createTemplateFn({}, { jpst_length = 3, jpst_tracks = 2 })
-	m[dkid(PLUS, 0, 1, 1, 0)] = DECK(1, 1)
-	fcCheck("deck without building", m, 0, 1)
-	local m2 = script.createTemplateFn({}, { jpst_building = 2, jpst_length = 3, jpst_tracks = 2 })
-	m2[dkid(MINUS, 0, 2, 2, -1)] = DECK(2, 2)
-	m2[dkid(MINUS, 1, 1, 1, 0)] = DECK(1, 1)
-	fcCheck("overlapping decks", m2, 1, 1)
-end
--- f) slot overlap: free building/forecourt/deck slots vs placed modules
-do
-	local n, bad, offered = 0, 0, 0
-	for lvl = 1, 2 do for nt = 1, 6 do for b = 1, 3 do for ps = 1, 2 do
-		local m = script.createTemplateFn({}, { jpst_building = b, jpst_length = 3, jpst_tracks = nt, jpst_level = lvl, jpst_passage = ps })
-		m[bid(PLUS, 1, 1)] = "jpst_building_example::/stations/jpst_example/jpstx_building_wood.module"
-		m[dkid(PLUS, 0, 1, 1, 1)] = DECK(1, 1)
-		m[fcid(PLUS, 0, 1, 1, 1)] = GREEN(1, 1)
-		local L = build({ modulesByName = m }).jpst.layout
-		if L.buildingAt[MINUS][0] then m[dkid(MINUS, 1, 1, 1, 0)] = DECK(1, 1) end
-		local r = build({ modulesByName = m })
-		local k = blockedSlots(m, r, "^jpst_building") + blockedSlots(m, r, "^jpst_forecourt") + blockedSlots(m, r, "^jpst_deck")
-			+ blockedSlots(m, r, "^jpst_concourse")
-		for _, sl in ipairs(r.slots) do if sl.type:match("^jpst_deck") then offered = offered + 1 end end
-		n = n + 1
-		if k > 0 or nIgnored(r) > 0 then bad = bad + 1; print("FAIL deck slot overlap", lvl, nt, b, ps, k, nIgnored(r)) end
-	end end end end
-	print("deck slot overlap check", n, "bad", bad, "deck slots offered", offered)
-end
--- g) lane patterns and stairs params
-for _, pat in ipairs({ "cross", "along", "through" }) do for _, st in ipairs({ "outer", "all", "none" }) do
-	local name = ("jpst_station::/test/deck_%s_%s"):format(pat, st)
-	TEST_MODULES[name] = function()
-		local d = moduleDesc(DECK(2, 2))
-		d.updateScript.params = { lanes = pat, stairs = st }
-		return d
-	end
-	local m = script.createTemplateFn({}, { jpst_building = 2, jpst_length = 3, jpst_tracks = 2, jpst_passage = 2 })
-	m[dkid(MINUS, 0, 2, 2, -1)] = name
-	-- along: the outer cell row only reaches the station through its stairs, which need a plaza below
-	local expect = (pat == "along") and 2 or 0
-	if pat == "along" and st ~= "none" then
-		m[fcid(MINUS, 0, 2, 2, -1)] = PAVED(2, 2)
-		expect = 0
-	end
-	fcCheck(("deck lanes=%s stairs=%s"):format(pat, st), m, 0, expect)
-end end
 
 -- 13) bus rotary (バスロータリー): 1F forecourt module with a bus loop and bus stop terminals
 print("== bus rotary ==")
@@ -1088,11 +968,6 @@ for lvl = 1, 2 do
 	m2[fcid(MINUS, 1, 1, 1, s0 + 2)] = GREEN(1, 1)
 	m2[fcid(MINUS, 0, 1, 1, s0 + 2)] = PAVED(1, 1)
 	rotCheck("lvl " .. lvl .. " behind a plaza", m2, 2)
-	-- under a deck
-	local m3 = script.createTemplateFn({}, { jpst_building = 2, jpst_length = 3, jpst_tracks = 2, jpst_level = lvl, jpst_passage = 2 })
-	m3[fcid(MINUS, 0, 2, 1, s0)] = ROT(2, 1)
-	m3[dkid(MINUS, 0, 2, 1, s0)] = DECK(2, 1)
-	rotCheck("lvl " .. lvl .. " under a deck", m3, 2)
 end
 -- mixed depths (small / wood / small): the connector of every column reaches its building street lane
 do
@@ -1126,21 +1001,10 @@ do
 		m[bid(PLUS, 1, 1)] = "jpst_building_example::/stations/jpst_example/jpstx_building_wood.module"
 		m[fcid(PLUS, 0, 1, 1, 1)] = ROT(1, 1)
 		local r = build({ modulesByName = m })
-		local k = blockedSlots(m, r, "^jpst_forecourt") + blockedSlots(m, r, "^jpst_building") + blockedSlots(m, r, "^jpst_deck")
+		local k = blockedSlots(m, r, "^jpst_forecourt") + blockedSlots(m, r, "^jpst_building")
 		if k > 0 or nIgnored(r) > 0 then bad = bad + 1; print("FAIL rotary slot overlap", lvl, b, k) end
 	end end
 	print("rotary slot overlap check bad", bad)
-end
-
--- 14) deck without a 2F concourse right behind the building: no empty lane lists
-print("== deck without concourse ==")
-do
-	local m5 = script.createTemplateFn({}, { jpst_passage = 1, jpst_length = 3, jpst_tracks = 2, jpst_building = 1 })
-	m5[dkid(MINUS, 0, 1, 1, 0)] = DECK(1, 1)
-	local r5 = build({ modulesByName = m5 })
-	for _, ll in ipairs(r5.cargoStation.laneLists) do if #ll.nodes == 0 then print("FAIL empty lane list") end end
-	io.write("deck no concourse ignored=" .. nIgnored(r5) .. " ")
-	connectivity("", r5)
 end
 
 -- 15) platform signs: track numbers (番線) and station name boards
@@ -1633,3 +1497,61 @@ do
 	local a, b = linkables(layout.moduleName("jpst_underviaduct_pillars")), linkables(layout.moduleName("jpst_underviaduct_closed"))
 	print(((a - b == 1) and "" or "FAIL ") .. "under exits", a, b)
 end
+
+-- 3F high elevated (18 m) + 1F ground + 2F concourse (9 m) mixed station (Echigo-Yuzawa / Sendai pattern)
+print("== 3F high elevated + 2F concourse ==")
+do
+	local H3 = layout.LEVEL.HIGH
+	local m = script.createTemplateFn({}, { jpst_length = 3, jpst_tracks = 2, jpst_passage = 2, jpst_level = 1 })
+	for s = -1, 1 do
+		m[layout.encode(K.TRACK, H3, 2, s)] = layout.trackModuleName("high_speed", true, H3)
+		m[layout.encode(K.PLATFORM, H3, 3, s)] = layout.moduleName("jpst_platform_high_island_10")
+		m[layout.encode(K.TRACK, H3, 4, s)] = layout.trackModuleName("high_speed", true, H3)
+	end
+	m[layout.encode(K.UNDER, G, 0, 0)] = layout.moduleName("jpst_underviaduct_viaduct")
+	local r = build({ modulesByName = m })
+	local ign = nIgnored(r)
+	local zHigh = 0
+	for _, el in ipairs(r.edgeLists) do
+		if el.type == "TRACK" and el.edges[1] and math.abs(el.edges[1][1][3] - layout.HIGH_ELEVATED_Z) < 0.01 then
+			zHigh = zHigh + 1
+		end
+	end
+	print(((ign == 0 and zHigh > 0) and "" or "FAIL ") .. "3F+1F+2F concourse", "ignored=" .. ign, "highEdgeLists=" .. zHigh)
+	connectivity("3F+1F+2F concourse", r)
+end
+
+-- stairs-driven 2F concourse (1F up-stairs + 3F down-stairs) & Shinagawa commercial skin
+print("== stairs-driven concourse + shops skin ==")
+do
+	local H3 = layout.LEVEL.HIGH
+	local m = script.createTemplateFn({}, { jpst_length = 3, jpst_tracks = 2, jpst_passage = 1, jpst_level = 1 })
+	-- replace 1F down-stairs at seg 0 with up-stairs; add 3F track+platform+track with down-stairs at seg 0
+	for id, name in pairs(m) do
+		local k = layout.decode(id)
+		if k == K.STAIRS then m[id] = layout.moduleName("jpst_stairs_up") end
+	end
+	for s = -1, 1 do
+		m[layout.encode(K.TRACK, H3, 2, s)] = layout.trackModuleName("high_speed", true, H3)
+		m[layout.encode(K.PLATFORM, H3, 3, s)] = layout.moduleName("jpst_platform_high_island_10")
+		m[layout.encode(K.TRACK, H3, 4, s)] = layout.trackModuleName("high_speed", true, H3)
+	end
+	m[layout.encode(K.STAIRS, H3, 3, 0)] = layout.moduleName("jpst_stairs_basic")
+	local r = build({ modulesByName = m })
+	local ign = nIgnored(r)
+	print(((ign == 0 and r.jpst.layout.concourseActive[0]) and "" or "FAIL ") .. "auto concourse from stairs", "ignored=" .. ign)
+	connectivity("auto concourse from stairs", r)
+	-- overlay Shinagawa-style commercial concourse skin on seg 0
+	local nBase = #r.cargoStation.models
+	m[layout.encode(K.CONCOURSE, G, 0, 0)] = layout.moduleName("jpst_concourse_shops")
+	local r2 = build({ modulesByName = m })
+	local bad = 0
+	for _, mdl in ipairs(r2.cargoStation.models) do
+		for i = 1, 16 do if mdl.transf[i] ~= mdl.transf[i] then bad = bad + 1 end end
+	end
+	print(((nIgnored(r2) == 0 and bad == 0 and #r2.cargoStation.models > nBase) and "" or "FAIL ")
+		.. "concourse shops skin", "models=" .. #r2.cargoStation.models, "base=" .. nBase, "nan=" .. bad)
+	connectivity("concourse shops skin", r2)
+end
+
+

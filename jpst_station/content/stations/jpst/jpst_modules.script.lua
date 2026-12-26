@@ -100,14 +100,14 @@ local function addConcourse(cs, transform, rowWidth, cx)
 end
 
 -- Stand-in viaduct deck under an elevated platform (the tracks get theirs from the bridge edges).
-local function addViaduct(cs, transform, w, tag)
-	local deck = transf.scaleXYZRotZTransl(vec3.new(40 / 6, w / 4, 1), math.rad(90), vec3.new(w / 2, -20, EZ))
+local function addViaduct(cs, transform, w, z, tag)
+	local deck = transf.scaleXYZRotZTransl(vec3.new(40 / 6, w / 4, 1), math.rad(90), vec3.new(w / 2, -20, z))
 	addModelTo(cs.models, DECK_MODEL, transform, deck, tag)
 end
 
 -- Track ---------------------------------------------------------------------
 
--- Elevated slots sit at z = EZ so they are clickable on the viaduct; module code works from ground level.
+-- Elevated slots sit at z = levelZ(level) so they are clickable on the viaduct; module code works from ground level.
 local function groundTransf(t)
 	local g = {}
 	for i = 1, 16 do g[i] = t[i] end
@@ -120,12 +120,13 @@ local function updateTrack(captureParams, result, transform, tag, slotId, addMod
 	local J = result.jpst
 	local L = J.layout
 	local _, level, row, seg = layout.decode(slotId)
-	local elevated = level == ELEVATED
+	local elevated = layout.isElevatedLevel(level)
+	local z = layout.levelZ(level)
 	if elevated then transform = groundTransf(transform) end
 
 	local opts = nil
 	if elevated then
-		opts = { z = EZ, edgeType = "BRIDGE", edgeTypeName = layout.BRIDGE_TYPE }
+		opts = { z = z, edgeType = "BRIDGE", edgeTypeName = layout.BRIDGE_TYPE }
 	end
 	local reg = layout.addTrackEdges(result, transform[13], transform[14], tag,
 		captureParams.template, captureParams.catenary,
@@ -175,11 +176,12 @@ local function updatePlatform(captureParams, result, transform, tag, slotId, add
 	local cfg = captureParams
 	local w = cfg.width
 	-- the stairs module in the slot above switches this cell to the stair-bearing platform models
-	local withStairs = layout.hasStairs(L, row, seg)
+	-- when descending to B1F (1F) or 1F (2F elevated, or 3F high without a 2F concourse)
+	local withStairs = layout.hasDownStairs(L, row, seg)
 	local sx = withStairs and cfg.stairsX or nil
-	local elevated = level == ELEVATED
+	local elevated = layout.isElevatedLevel(level)
 	if elevated then transform = groundTransf(transform) end
-	local z = elevated and EZ or 0
+	local z = layout.levelZ(level)
 	local top = z + H
 	local stairY = 7.5
 
@@ -213,8 +215,8 @@ local function updatePlatform(captureParams, result, transform, tag, slotId, add
 	end
 
 	if elevated then
-		addViaduct(cs, transform, w, tag)
-		addBox(cs, transform, -w / 2, -20, w / 2, 20, 3, "EQUAL", layout.GROUND_MODES_PLATFORM, EZ)
+		addViaduct(cs, transform, w, z, tag)
+		addBox(cs, transform, -w / 2, -20, w / 2, 20, 3, "EQUAL", layout.GROUND_MODES_PLATFORM, z)
 	else
 		addBox(cs, transform, -w / 2, -20, w / 2, 20, 6, "EQUAL", layout.GROUND_MODES_PLATFORM)
 	end
@@ -237,7 +239,7 @@ local function updatePlatform(captureParams, result, transform, tag, slotId, add
 			-- follow the stair model (it descends towards the segment centre like the vanilla underpass),
 			-- then turn back under the deck and descend outward to the concourse at the segment end
 			local dir = (y < 0) and -1 or 1
-			local turn = { sx, dir * 1, EZ - DECK_DEPTH }
+			local turn = { sx, dir * 1, z - DECK_DEPTH }
 			layout.addLane(cs, { { sx, y, top }, { sx, y * 2 / 3, top }, turn }, LANE_WIDTH, false, transform)
 			layout.addLane(cs, { turn, { sx, dir * 20, 0 } }, LANE_WIDTH, false, transform)
 		end
@@ -276,6 +278,11 @@ end
 -- the same cell reads layout.hasStairs and draws the floor with the openings and the lanes down to the passage.
 
 local STAIRWELL_MODEL = "jpst_station::/stations/jpst/perron/jpst_stairwell.mdl"
+local buildConcourse
+local DEFAULT_CONCOURSE_CFG = {
+	roof = { height = 4.5, depthScale = 0.6 },
+	pillars = { height = 4.5, width = 0.45, step = 10 },
+}
 
 local function stairsX(w)
 	return w > 5 and -2.5 or 0
@@ -285,9 +292,17 @@ local function updateStairs(captureParams, result, transform, tag, slotId)
 	local L = result.jpst.layout
 	if L.ignored[slotId] then return end
 	local _, level, row, seg = layout.decode(slotId)
-	local z = (level == ELEVATED) and EZ or 0
-	local T = layout.slotTransf(L, row, seg, layout.LEVEL.GROUND)
-	addModelTo(result.cargoStation.models, STAIRWELL_MODEL, T, lift(perronTransf(stairsX(layout.width(L, row))), z), tag)
+	if layout.hasDownStairs(L, row, seg) then
+		local z = layout.levelZ(level)
+		local T = layout.slotTransf(L, row, seg, layout.LEVEL.GROUND)
+		addModelTo(result.cargoStation.models, STAIRWELL_MODEL, T, lift(perronTransf(stairsX(layout.width(L, row))), z), tag)
+	elseif L.concourseActive[seg] and not L.concourses[seg] then
+		result.jpst.concourseBuilt = result.jpst.concourseBuilt or {}
+		if not result.jpst.concourseBuilt[seg] then
+			result.jpst.concourseBuilt[seg] = true
+			buildConcourse(DEFAULT_CONCOURSE_CFG, result, seg, tag)
+		end
+	end
 end
 
 local function getModelsStairs()
@@ -307,7 +322,7 @@ local function updatePdoors(captureParams, result, transform, tag, slotId)
 	local L = result.jpst.layout
 	if L.ignored[slotId] then return end
 	local _, level, row, seg = layout.decode(slotId)
-	local z = (level == ELEVATED) and EZ or 0
+	local z = layout.levelZ(level)
 	local T = layout.slotTransf(L, row, seg, layout.LEVEL.GROUND)
 	local suffix = trackSideSuffix(L, row, seg)
 	if suffix == "_n" then return end
@@ -337,7 +352,7 @@ local function updateSigns(captureParams, result, transform, tag, slotId)
 	local _, level, row, seg = layout.decode(slotId)
 	local sz = L.signZ[row] and L.signZ[row][seg]
 	if not sz then return end
-	local z = (level == ELEVATED) and EZ or 0
+	local z = layout.levelZ(level)
 	local cs = result.cargoStation
 	local T = layout.slotTransf(L, row, seg, layout.LEVEL.GROUND)
 	if cfg.hangSign then
@@ -461,7 +476,7 @@ local function updateRoof(captureParams, result, transform, tag, slotId, addMode
 	if L.ignored[slotId] then return end
 	local cfg = captureParams or {}
 	local _, level, row, seg = layout.decode(slotId)
-	local z = (level == ELEVATED) and EZ or 0
+	local z = layout.levelZ(level)
 	local cs = result.cargoStation
 	local T = layout.slotTransf(L, row, seg, layout.LEVEL.GROUND)
 	local closeMinus = cfg.endModel and not layout.hasRoof(L, row, seg - 1)
@@ -603,13 +618,48 @@ local function beamTransf(p0, p1, width, depthScale)
 	}
 end
 
-local function updateConcourse(captureParams, result, transform, tag, slotId, addModel, constrParams)
-	if result.jpst.layout.ignored[slotId] then return end
+-- { models = { { id =, transf = }, ... } } or a single { id =, transf = | rotZ =, scale =, offset = }
+local function skinParts(spec)
+	if spec.models then return spec.models end
+	if not spec.id then return {} end
+	local t = spec.transf
+	if not t then
+		local sc, off = spec.scale or { 1, 1, 1 }, spec.offset or { 0, 0 }
+		t = transf.scaleXYZRotZTransl(vec3.new(sc[1], sc[2], sc[3]), math.rad(spec.rotZ or 0), vec3.new(off[1], off[2], 0))
+	end
+	return { { id = spec.id, transf = t } }
+end
+
+-- Free X intervals along [xMin, xMax] after carving out [c - clearance, c + clearance] around each platform centre.
+local function concourseShopSpans(xMin, xMax, platformXs, clearance, minLen)
+	local xs = {}
+	for _, c in ipairs(platformXs) do xs[#xs + 1] = c end
+	table.sort(xs)
+	local spans, cur = {}, xMin
+	for _, c in ipairs(xs) do
+		local stop = c - clearance
+		if stop - cur >= minLen then spans[#spans + 1] = { cur, stop } end
+		cur = math.max(cur, c + clearance)
+	end
+	if xMax - cur >= minLen then spans[#spans + 1] = { cur, xMax } end
+	return spans
+end
+
+-- Build the 2F concourse in `seg` using skin config `cfg`:
+--   halfWidth = concourse half-width along Y (default 5 m; commercial skins can widen e.g. 7.5 m)
+--   roof = { height = 4.5, depthScale = 0.6 } (full-span roof slab above CZ)
+--   pillars = { height = 4.5, width = 0.45, step = 10 } (side wall columns avoiding platform ramp openings)
+--   shops = { models = {{ id, transf }, ...}, depth = 3.2, height = 3.6, clearance = 2.6, minLen = 3.0 }
+--           (unit cube X 0..1 along span, Y 0..1 depth, Z 0..1 height; placed along both sides over the tracks)
+--   hallModels = models relative to concourse centre ((deckL + deckR) / 2, 0, CZ)
+buildConcourse = function(cfg, result, seg, tag)
 	local cs = result.cargoStation
 	local L = result.jpst.layout
-	local _, _, _, seg = layout.decode(slotId)
 	local s = L.segs[seg]
 	if not s then return end
+	cfg = cfg or {}
+	local hw = cfg.halfWidth or CHW
+	local gateY = math.max(1.5, hw - 1.5)
 	-- work in station X / absolute Z, segment-local Y
 	local T = transf.transl(vec3.new(0, layout.segY(seg), 0))
 	local xL, xR = layout.segEdges(L, seg)
@@ -623,23 +673,22 @@ local function updateConcourse(captureParams, result, transform, tag, slotId, ad
 	local deckL = front[layout.SIDE.MINUS_X] or xL - CONCOURSE_OVERHANG
 	local deckR = front[layout.SIDE.PLUS_X] or xR + CONCOURSE_OVERHANG
 
-	addModelTo(cs.models, FLOOR_DECK_MODEL, T, beamTransf({ deckL, 0, CZ }, { deckR, 0, CZ }, CHW * 2), tag)
+	addModelTo(cs.models, FLOOR_DECK_MODEL, T, beamTransf({ deckL, 0, CZ }, { deckR, 0, CZ }, hw * 2), tag)
 	local pierH = CZ - DECK_THICK
 	local function pier(x)
-		for _, y in ipairs({ -CHW + 1.5, CHW - 1.5 }) do
+		for _, y in ipairs({ -hw + 1.5, hw - 1.5 }) do
 			addColumn(cs, T, x - 1, x + 1, y - 1, y + 1, 0, pierH, tag)
 		end
 	end
 
-	-- 2F walkway across the station (nodes at every platform and at both ends)
+	-- 2F walkway across the station (nodes at every connected platform and at both ends)
 	local cross = { deckL, deckR }
-	local platformRows = {}
-	for row = s.minRow, s.maxRow do
-		local c = layout.get(L, row, seg)
-		if c and c.kind == layout.KIND.PLATFORM then
-			table.insert(platformRows, { row = row, cell = c })
-			table.insert(cross, layout.centre(L, row))
-		end
+	local platformRows = layout.concoursePlatforms(L, seg)
+	local platformXs = {}
+	for _, pr in ipairs(platformRows) do
+		local c = layout.centre(L, pr.row)
+		table.insert(cross, c)
+		table.insert(platformXs, c)
 	end
 	table.sort(cross)
 	local pts = {}
@@ -648,24 +697,81 @@ local function updateConcourse(captureParams, result, transform, tag, slotId, ad
 	end
 	layout.addLane(cs, pts, LANE_WIDTH, false, T)
 
-	-- ramps from both platform ends up to the deck
-	local top = H
+	-- ramps from both platform ends to the 2F deck (up from 1F ground, down from 3F high)
 	for _, pr in ipairs(platformRows) do
 		local c = layout.centre(L, pr.row)
+		local top = layout.levelZ(pr.cell.level) + H
 		local w = (pr.cell.module.metadata and pr.cell.module.metadata.jpst_width) or layout.width(L, pr.row)
 		local xm, xp = c - (w / 2 - 1), c + (w / 2 - 1)
 		pier(c)
-		layout.addLane(cs, { { c, -CHW, CZ }, { c, 0, CZ }, { c, CHW, CZ } }, LANE_WIDTH, false, T)
+		layout.addLane(cs, { { c, -hw, CZ }, { c, 0, CZ }, { c, hw, CZ } }, LANE_WIDTH, false, T)
 		for _, dir in ipairs({ -1, 1 }) do
 			local yEnd = dir * 20
 			-- the boundary cross lane is shared with a concourse in the next segment; add it once
-			if not (dir > 0 and L.concourses[seg + 1]) then
+			if not (dir > 0 and L.concourseActive[seg + 1]) then
 				layout.addLane(cs, { { xm, yEnd, top }, { c, yEnd, top }, { xp, yEnd, top } }, LANE_WIDTH, false, T)
 			end
-			layout.addLane(cs, { { c, yEnd, top }, { c, dir * CHW, CZ } }, LANE_WIDTH, false, T)
-			addModelTo(cs.models, GATE_MODEL, T, transf.transl(vec3.new(c, dir * GATE_Y, CZ)), tag)
+			layout.addLane(cs, { { c, yEnd, top }, { c, dir * hw, CZ } }, LANE_WIDTH, false, T)
+			addModelTo(cs.models, GATE_MODEL, T, transf.transl(vec3.new(c, dir * gateY, CZ)), tag)
 			addModelTo(cs.models, FLOOR_DECK_MODEL, T,
-				beamTransf({ c, yEnd, top }, { c, dir * CHW, CZ }, RAMP_WIDTH, RAMP_DEPTH_SCALE), tag)
+				beamTransf({ c, yEnd, top }, { c, dir * hw, CZ }, RAMP_WIDTH, RAMP_DEPTH_SCALE), tag)
+		end
+	end
+
+	-- skin: roof slab over the 2F concourse
+	if cfg.roof then
+		local rh = cfg.roof.height or 4.5
+		addModelTo(cs.models, FLOOR_DECK_MODEL, T,
+			beamTransf({ deckL, 0, CZ + rh }, { deckR, 0, CZ + rh }, hw * 2, cfg.roof.depthScale or 0.6), tag)
+	end
+
+	-- skin: structural wall columns along both long edges (skipping platform ramp openings)
+	if cfg.pillars then
+		local ph = cfg.pillars.height or (cfg.roof and cfg.roof.height) or 4.5
+		local pw = (cfg.pillars.width or 0.45) / 2
+		local step = cfg.pillars.step or 10
+		local clear = cfg.pillars.clearance or 2.2
+		local function clearOfRamps(x)
+			for _, c in ipairs(platformXs) do
+				if math.abs(x - c) < clear then return false end
+			end
+			return true
+		end
+		local span = deckR - deckL
+		local n = math.max(1, math.floor(span / step + 0.5))
+		for i = 0, n do
+			local x = deckL + pw + (span - 2 * pw) * (i / n)
+			if clearOfRamps(x) then
+				for _, sy in ipairs({ -1, 1 }) do
+					local yc = sy * (hw - pw)
+					addColumn(cs, T, x - pw, x + pw, yc - pw, yc + pw, CZ, CZ + ph, tag)
+				end
+			end
+		end
+	end
+
+	-- skin: over-track commercial shop units flanking the central walkway (Shinagawa / ecute style)
+	if cfg.shops then
+		local sh = cfg.shops
+		local d = sh.depth or 3.2
+		local hgt = sh.height or 3.6
+		local spans = concourseShopSpans(deckL + 0.5, deckR - 0.5, platformXs, sh.clearance or 2.6, sh.minLen or 3.0)
+		for _, part in ipairs(skinParts(sh)) do
+			for _, sp in ipairs(spans) do
+				local len = sp[2] - sp[1]
+				for _, y0 in ipairs({ -hw, hw - d }) do
+					local S = { len, 0, 0, 0, 0, d, 0, 0, 0, 0, hgt, 0, sp[1], y0, CZ, 1 }
+					addModelTo(cs.models, part.id, T, mul16(S, part.transf), tag)
+				end
+			end
+		end
+	end
+
+	if cfg.hallModels then
+		local C = transf.mul(T, transf.transl(vec3.new((deckL + deckR) / 2, 0, CZ)))
+		for _, m in ipairs(cfg.hallModels) do
+			local id, t = buildingModelTransf(m)
+			addModelTo(cs.models, id, C, t, tag)
 		end
 	end
 
@@ -687,6 +793,14 @@ local function updateConcourse(captureParams, result, transform, tag, slotId, ad
 			addBox(cs, T, x0, -8, x1, 8, nil, "EQUAL", layout.GROUND_MODES_PLATFORM)
 		end
 	end
+end
+
+local function updateConcourse(captureParams, result, transform, tag, slotId, addModel, constrParams)
+	if result.jpst.layout.ignored[slotId] then return end
+	local _, _, _, seg = layout.decode(slotId)
+	result.jpst.concourseBuilt = result.jpst.concourseBuilt or {}
+	result.jpst.concourseBuilt[seg] = true
+	buildConcourse(captureParams, result, seg, tag)
 end
 
 -- Station building under the viaduct (高架下駅舎) -------------------------------------
@@ -715,18 +829,6 @@ local function underBlockEdges(L, b)
 	return layout.centre(L, b.first) - layout.width(L, b.first) / 2, layout.centre(L, b.last) + layout.width(L, b.last) / 2
 end
 
--- { models = { { id =, transf = }, ... } } or a single { id =, transf = | rotZ =, scale =, offset = }
-local function skinParts(spec)
-	if spec.models then return spec.models end
-	if not spec.id then return {} end
-	local t = spec.transf
-	if not t then
-		local sc, off = spec.scale or { 1, 1, 1 }, spec.offset or { 0, 0 }
-		t = transf.scaleXYZRotZTransl(vec3.new(sc[1], sc[2], sc[3]), math.rad(spec.rotZ or 0), vec3.new(off[1], off[2], 0))
-	end
-	return { { id = spec.id, transf = t } }
-end
-
 local function updateUnderViaduct(captureParams, result, transform, tag, slotId, addModel, constrParams)
 	local L = result.jpst.layout
 	if L.ignored[slotId] or not L.underViaducts then return end
@@ -739,6 +841,8 @@ local function updateUnderViaduct(captureParams, result, transform, tag, slotId,
 
 	for _, b in ipairs(layout.elevatedBlocks(L, seg)) do
 		local x0, x1 = underBlockEdges(L, b)
+		local deckBottom = layout.levelZ(b.level) - DECK_DEPTH
+		local colScaleZ = deckBottom / (EZ - DECK_DEPTH)
 
 		local col = cfg.columns
 		local ys = (col and col.ys) or layout.VIADUCT_FRAME_YS
@@ -747,7 +851,8 @@ local function updateUnderViaduct(captureParams, result, transform, tag, slotId,
 			for _, part in ipairs(skinParts(col)) do
 				for _, x in ipairs(xs) do
 					for _, y in ipairs(ys) do
-						addModelTo(cs.models, part.id, T, mul16(transf.transl(vec3.new(x, y, 0)), part.transf), tag)
+						local P = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, colScaleZ, 0, x, y, 0, 1 }
+						addModelTo(cs.models, part.id, T, mul16(P, part.transf), tag)
 					end
 				end
 			end
@@ -756,7 +861,7 @@ local function updateUnderViaduct(captureParams, result, transform, tag, slotId,
 		if beams then
 			for _, part in ipairs(skinParts(beams)) do
 				for _, y in ipairs(beams.ys or ys) do
-					local S = { x1 - x0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x0, y, EZ - DECK_DEPTH, 1 }
+					local S = { x1 - x0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x0, y, deckBottom, 1 }
 					addModelTo(cs.models, part.id, T, mul16(S, part.transf), tag)
 				end
 			end
@@ -1207,147 +1312,6 @@ local function updateBusBay(captureParams, result, transform, tag, slotId, addMo
 	end
 end
 
--- Pedestrian deck (ペデストリアンデッキ) ------------------------------------------------
--- Forecourt level 1: the same 40 m grid as the 1F plazas, floor at DZ (= 2F concourse height), so a deck
--- can stand over a plaza. Functional part: walkway lanes on the deck, the link into the station (through
--- the building at 2F straight onto a 2F concourse in that column, and down into the building hall), and
--- stairs down to street level whose foot meets the 1F plaza lane grid at the cell centre.
--- Frame and params as forecourt, plus:
---   structure = true (default) | false: stand-in concrete walkways, piers and stairs (false = skin draws all)
---   walkWidth = walkway width in m (3..10, default 8)
---   stairs = "outer" (default, one per column in the outermost cell row) | "all" (every cell) | "none"
---   models / cellModels are placed relative to the deck floor (z = 0 is the deck surface).
--- Stairs sit at x = cell centre + 16, running from the walkway edge 15 m away from the station.
-
-local DZ = layout.DECK_Z
-local STAIR_X = 16
-local STAIR_RUN = 15
-
-local function updateDeck(captureParams, result, transform, tag, slotId, addModel, constrParams)
-	local J = result.jpst
-	local L = J.layout
-	local f = L.forecourts[slotId]
-	if L.ignored[slotId] or not f or f.level ~= ELEVATED then return end
-	local cs = result.cargoStation
-	local cfg = captureParams or {}
-	local C = layout.FORECOURT_CELL
-	local w, h = f.w, f.h
-	local hx, hy = w * C / 2, h * C / 2
-	transform = layout.forecourtTransf(L, f.side, f.seg, f.d, w, h, f.level)
-	local structure = cfg.structure ~= false
-	local ww = math.max(3, math.min(10, cfg.walkWidth or 8))
-	local pattern = cfg.lanes or "cross"
-	local alongX = pattern == "cross" or pattern == "along"
-	local alongY = pattern == "cross" or pattern == "through"
-	local stairs = cfg.stairs or "outer"
-	local xs, ys = forecourtCells(w, h)
-
-	local function beam(p0, p1, width, depthScale)
-		if structure then addModelTo(cs.models, FLOOR_DECK_MODEL, transform, beamTransf(p0, p1, width, depthScale), tag) end
-	end
-	local function pier(x, y)
-		if not structure then return end
-		addColumn(cs, transform, x - 1, x + 1, y - 1, y + 1, 0, DZ - DECK_THICK, tag)
-	end
-
-	for _, x in ipairs(xs) do
-		for _, y in ipairs(ys) do
-			for _, m in ipairs(cfg.cellModels or {}) do
-				local id, t = buildingModelTransf(m)
-				addModelTo(cs.models, id, transform, transf.mul(transf.transl(vec3.new(x, y, DZ)), t), tag)
-			end
-			for _, px in ipairs({ -3, 3 }) do for _, py in ipairs({ -3, 3 }) do pier(x + px, y + py) end end
-		end
-	end
-	for _, m in ipairs(cfg.models or {}) do
-		local id, t = buildingModelTransf(m)
-		addModelTo(cs.models, id, transform, transf.mul(transf.transl(vec3.new(0, 0, DZ)), t), tag)
-	end
-
-	-- walkways: lanes edge to edge through the cell centres (nodes on the edges join neighbouring decks)
-	if alongX then for _, y in ipairs(ys) do
-		local pts = { { -hx, y, DZ } }
-		for _, x in ipairs(xs) do pts[#pts + 1] = { x, y, DZ } end
-		pts[#pts + 1] = { hx, y, DZ }
-		layout.addLane(cs, pts, LANE_WIDTH, true, transform)
-		beam({ -hx, y, DZ }, { hx, y, DZ }, ww)
-	end end
-	for s = f.seg, f.seg + w - 1 do
-		local x = layout.forecourtColumnX(f.side, f.seg, w, s)
-		if alongY then
-			local pts = { { x, -hy, DZ } }
-			for _, y in ipairs(ys) do pts[#pts + 1] = { x, y, DZ } end
-			pts[#pts + 1] = { x, hy, DZ }
-			layout.addLane(cs, pts, LANE_WIDTH, true, transform)
-			-- split around the crossing walkways so the stretched pieces do not overlap (z-fighting)
-			local y0 = -hy
-			for _, y in ipairs(ys) do
-				local y1 = alongX and (y - ww / 2) or y
-				if y1 - y0 > 0.01 then beam({ x, y0, DZ }, { x, y1, DZ }, ww) end
-				y0 = alongX and (y + ww / 2) or y
-			end
-			if hy - y0 > 0.01 then beam({ x, y0, DZ }, { x, hy, DZ }, ww) end
-		end
-		if f.d == 0 and L.buildingAt[f.side][s] then
-			-- into the station: over the gap to a shallower building, then through the building at 2F
-			local b = L.buildings[L.buildingAt[f.side][s]]
-			local yBack = hy + layout.forecourtGap(L, f.side, s)
-			local yFront = yBack + b.depth
-			local pts = { { x, hy, DZ } }
-			if not alongY then
-				pts = { { x, ys[#ys], DZ }, { x, hy, DZ } }
-				beam({ x, ys[#ys] + (alongX and ww / 2 or 0), DZ }, { x, hy, DZ }, ww)
-			end
-			if yBack - hy > 0.01 then
-				pts[#pts + 1] = { x, yBack, DZ }
-				beam({ x, hy, DZ }, { x, yBack, DZ }, ww)
-			end
-			if L.concourses[s] then pts[#pts + 1] = { x, yFront, DZ } end
-			if #pts >= 2 then layout.addLane(cs, pts, LANE_WIDTH, false, transform) end
-			-- down into the building hall (same node as the building's hall lane)
-			layout.addLane(cs, { { x, yBack, DZ }, { x, yFront + BUILDING_HALL_Y, 0 } }, LANE_WIDTH, false, transform)
-		end
-	end
-
-	-- stairs to street level; the foot lane is linkable and ends on the 1F plaza grid node at the cell centre
-	if stairs ~= "none" then
-		for _, x in ipairs(xs) do
-			for j, y in ipairs(ys) do
-				if stairs == "all" or j == 1 then
-					local sx = x + STAIR_X
-					local yTop = y - ww / 2
-					local yFoot = yTop - STAIR_RUN
-					layout.addLane(cs, { { x, y, DZ }, { sx, y, DZ }, { sx, yTop, DZ } }, LANE_WIDTH, false, transform)
-					layout.addLane(cs, { { sx, yTop, DZ }, { sx, yFoot, 0 } }, LANE_WIDTH, false, transform)
-					layout.addLane(cs, { { sx, yFoot, 0 }, { x, y, 0 } }, LANE_WIDTH, true, transform)
-					if not alongX then beam({ x + (alongY and ww / 2 or 0), y, DZ }, { sx + RAMP_WIDTH / 2, y, DZ }, ww) end
-					beam({ sx, yTop, DZ }, { sx, yFoot, 0 }, RAMP_WIDTH, RAMP_DEPTH_SCALE)
-					addBox(cs, transform, sx - 2, yFoot - 1, sx + 2, yFoot + 4, nil, "EQUAL", layout.GROUND_MODES_PLATFORM)
-				end
-			end
-		end
-	end
-end
-
-local function getModelsDeck(captureParams, params)
-	local res = {}
-	local cfg = captureParams or {}
-	if cfg.structure ~= false then
-		res[#res + 1] = { id = FLOOR_DECK_MODEL, transf = beamTransf({ -10, 0, 0 }, { 10, 0, 0 }, 8) }
-		res[#res + 1] = { id = FLOOR_DECK_MODEL, transf = beamTransf({ 0, -10, 0 }, { 0, -4, 0 }, 8) }
-		res[#res + 1] = { id = FLOOR_DECK_MODEL, transf = beamTransf({ 0, 4, 0 }, { 0, 10, 0 }, 8) }
-	end
-	for _, m in ipairs(cfg.cellModels or {}) do
-		local id, t = buildingModelTransf(m)
-		table.insert(res, { id = id, transf = t })
-	end
-	for _, m in ipairs(cfg.models or {}) do
-		local id, t = buildingModelTransf(m)
-		table.insert(res, { id = id, transf = t })
-	end
-	return res
-end
-
 local function getModelsForecourt(captureParams, params)
 	local res = {}
 	local cfg = captureParams or {}
@@ -1363,11 +1327,19 @@ local function getModelsForecourt(captureParams, params)
 end
 
 local function getModelsConcourse(captureParams, params)
-	return {
-		{ id = FLOOR_DECK_MODEL, transf = beamTransf({ -10, 0, 0 }, { 10, 0, 0 }, CHW * 2) },
-		{ id = GATE_MODEL, transf = transf.transl(vec3.new(0, GATE_Y, 0)) },
-		{ id = GATE_MODEL, transf = transf.transl(vec3.new(0, -GATE_Y, 0)) },
+	local cfg = captureParams or {}
+	local hw = cfg.halfWidth or CHW
+	local gateY = math.max(1.5, hw - 1.5)
+	local res = {
+		{ id = FLOOR_DECK_MODEL, transf = beamTransf({ -10, 0, 0 }, { 10, 0, 0 }, hw * 2) },
+		{ id = GATE_MODEL, transf = transf.transl(vec3.new(0, gateY, 0)) },
+		{ id = GATE_MODEL, transf = transf.transl(vec3.new(0, -gateY, 0)) },
 	}
+	if cfg.roof then
+		local rh = cfg.roof.height or 4.5
+		table.insert(res, { id = FLOOR_DECK_MODEL, transf = beamTransf({ -10, 0, rh }, { 10, 0, rh }, hw * 2, cfg.roof.depthScale or 0.6) })
+	end
+	return res
 end
 
 local function getModelsBuilding(captureParams, params)
@@ -1428,10 +1400,6 @@ function data()
 		busbay = {
 			updateFn = updateBusBay,
 			getModelsFn = getModelsBusRotary,
-		},
-		deck = {
-			updateFn = updateDeck,
-			getModelsFn = getModelsDeck,
 		},
 	}
 end

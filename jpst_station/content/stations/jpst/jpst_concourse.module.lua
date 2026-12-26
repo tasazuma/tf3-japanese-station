@@ -1,6 +1,11 @@
 local vec3 = require "::/scripts/vec3.tl"
 local transf = require "::/scripts/mat4.tl"
 
+local config = {
+	roof = { height = 4.5, depthScale = 0.6 },
+	pillars = { height = 4.5, width = 0.45, step = 10 },
+}
+
 function data()
 	return {
 		availability = { yearFrom = 0, yearTo = 0 },
@@ -31,11 +36,11 @@ function data()
 		},
 		updateScript = {
 			fileName = "jpst_station::/stations/jpst/jpst_modules.script@concourse.updateFn",
-			params = {},
+			params = config,
 		},
 		getModelsScript = {
 			fileName = "jpst_station::/stations/jpst/jpst_modules.script@concourse.getModelsFn",
-			params = {},
+			params = config,
 		},
 		builderAudioRes = "::/gui/construction/sound/buildoze_module.builder_audio",
 	}

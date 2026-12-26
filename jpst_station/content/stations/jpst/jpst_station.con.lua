@@ -42,7 +42,7 @@ function data()
 						{
 							key = "jpst_level",
 							name = _("JPST_PARAM_LEVEL"),
-							values = { _("JPST_LEVEL_GROUND"), _("JPST_LEVEL_ELEVATED") },
+							values = { _("JPST_LEVEL_GROUND"), _("JPST_LEVEL_ELEVATED"), _("JPST_LEVEL_HIGH") },
 							defaultIndex = 1, -- ground
 							displayMode = "Horizontal",
 						},

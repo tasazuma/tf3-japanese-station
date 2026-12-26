@@ -12,15 +12,16 @@ layout.TRACK_WIDTH = 5
 layout.PLATFORM_HEIGHT = 1.1
 layout.UNDERGROUND_Z = -7
 layout.ELEVATED_Z = 10
-layout.CONCOURSE_Z = 9 -- 2F concourse floor over ground tracks
+layout.CONCOURSE_Z = 9 -- 2F concourse floor over ground tracks (and under 3F high viaducts)
+layout.HIGH_ELEVATED_Z = 18 -- 3F elevated tracks/platforms (2x CONCOURSE_Z)
 layout.CONCOURSE_HALF_WIDTH = 5
 -- vanilla concrete deck without the game's piers; the station draws its own rigid-frame columns
 layout.BRIDGE_TYPE = "jpst_station::/infrastructure/bridge/jpst_viaduct.bridge"
 
 layout.KIND = { TRACK = 1, PLATFORM = 2, BUILDING = 3, CONCOURSE = 4, FORECOURT = 5, UNDER = 6, ROOF = 7, STAIRS = 8, DOORS = 9, SIGNS = 10 }
-layout.LEVEL = { GROUND = 0, ELEVATED = 1 } -- 2..9 reserved (underground etc.)
-layout.LEVEL_Z = { [0] = 0, [1] = layout.ELEVATED_Z }
-layout.LEVEL_SUFFIX = { [0] = "", [1] = "_elevated" }
+layout.LEVEL = { GROUND = 0, ELEVATED = 1, HIGH = 2 } -- 3..9 reserved (underground etc.)
+layout.LEVEL_Z = { [0] = 0, [1] = layout.ELEVATED_Z, [2] = layout.HIGH_ELEVATED_Z }
+layout.LEVEL_SUFFIX = { [0] = "", [1] = "_elevated", [2] = "_high" }
 layout.SIDE = { MINUS_X = 0, PLUS_X = 1 }
 layout.MAX_BUILDING_SEGS = 8 -- station buildings span 1..8 segments (40..320 m)
 layout.DEFAULT_BUILDING_DEPTH = 17 -- used when a building module has no metadata.jpst_depth
@@ -29,9 +30,6 @@ layout.DEFAULT_BUILDING_DEPTH = 17 -- used when a building module has no metadat
 layout.FORECOURT_CELL = 40
 layout.FORECOURT_ROWS = 4
 layout.MAX_FORECOURT_W = 4
--- Pedestrian deck (ペデストリアンデッキ): forecourt level 1, same grid, floor at the 2F concourse height so
--- both join flat. Real decks are ~6-8 m above the road; 9 m keeps one "2F" height for every pattern.
-layout.DECK_Z = layout.CONCOURSE_Z
 
 layout.SLOT_TYPE = {
 	[1] = "jpst_track",
@@ -73,8 +71,7 @@ end
 
 -- Forecourt modules: row = side + 2 * d + 8 * ((w - 1) + 4 * (h - 1)), where d is the first cell row
 -- counted from the station (0 = next to the buildings). Slot types: jpst_forecourt (1 x 1 cell) and
--- jpst_forecourt_<w>x<h> otherwise; on level 1 (deck) jpst_deck / jpst_deck_<w>x<h>.
--- `seg` is the first covered segment column (extends towards +Y).
+-- jpst_forecourt_<w>x<h> otherwise. `seg` is the first covered segment column (extends towards +Y).
 function layout.forecourtRow(side, d, w, h)
 	return side + 2 * d + 8 * ((w - 1) + 4 * (h - 1))
 end
@@ -87,8 +84,8 @@ function layout.forecourtDecodeRow(row)
 	return side, d, code % 4 + 1, math.floor(code / 4) + 1
 end
 
-function layout.forecourtSlotType(w, h, level)
-	local base = (level == layout.LEVEL.ELEVATED) and "jpst_deck" or layout.SLOT_TYPE[layout.KIND.FORECOURT]
+function layout.forecourtSlotType(w, h)
+	local base = layout.SLOT_TYPE[layout.KIND.FORECOURT]
 	if w == 1 and h == 1 then return base end
 	return base .. "_" .. tostring(w) .. "x" .. tostring(h)
 end
@@ -101,7 +98,7 @@ function layout.slotTypeOf(id)
 		return layout.buildingSlotType(size)
 	elseif kind == layout.KIND.FORECOURT then
 		local _, _, w, h = layout.forecourtDecodeRow(row)
-		return layout.forecourtSlotType(w, h, level)
+		return layout.forecourtSlotType(w, h)
 	end
 	return layout.slotType(kind, level)
 end
@@ -137,8 +134,9 @@ end
 
 -- noPole: electrified track whose catenary poles are invisible (wires only); ignored without catenary
 function layout.trackModuleFile(typeName, catenary, level, noPole)
-	local prefix = (level == layout.LEVEL.ELEVATED) and "jpst_track_elevated_" or "jpst_track_"
-	return prefix .. typeName .. (catenary and "_catenary" or "") .. ((catenary and noPole) and "_nopole" or "")
+	local infix = (level == layout.LEVEL.ELEVATED) and "elevated_"
+		or (level == layout.LEVEL.HIGH) and "high_" or ""
+	return "jpst_track_" .. infix .. typeName .. (catenary and "_catenary" or "") .. ((catenary and noPole) and "_nopole" or "")
 end
 
 function layout.trackModuleName(typeName, catenary, level, noPole)
@@ -155,7 +153,9 @@ function layout.compute(modules)
 		centres = {},
 		buildings = {},  -- [slotId] = { module, side, size, seg, depth, front, back }
 		buildingAt = { [0] = {}, [1] = {} }, -- buildingAt[side][seg] = slotId of the building covering it
-		concourses = {}, -- [seg] = slotId (one per segment)
+		concourses = {}, -- [seg] = slotId (one per segment, explicit skin module)
+		concourseActive = {}, -- [seg] = true when a 2F concourse is built (explicit module or triggered by stairs)
+		concourseStairs = {}, -- [seg] = { [row] = true } platforms in seg with 2F-connecting stairs
 		underViaducts = {}, -- [seg] = slotId of the 高架下駅舎 (one per segment, needs an elevated row)
 		roofCover = {},  -- roofCover[row][seg] = true when that roof spans the neighbouring tracks (metadata.jpst_roof_cover)
 		roofs = {},      -- roofs[row][seg] = slotId of the platform roof (needs a platform on the same level)
@@ -163,11 +163,10 @@ function layout.compute(modules)
 		signZ = {},      -- signZ[row][seg] = hanging height under the roof there (roof metadata.jpst_sign_z), nil = no sign can hang
 		doors = {},      -- doors[row][seg] = slotId of the platform screen doors (needs a platform on the same level)
 		stairs = {},     -- stairs[row][seg] = slotId of the platform stairs (needs a platform on the same level)
-		forecourts = {}, -- [slotId] = { module, level, side, d, w, h, seg } (level 0 = 1F plaza, 1 = deck)
+		stairsDir = {},  -- stairsDir[row][seg] = "down" | "up"
+		forecourts = {}, -- [slotId] = { module, level, side, d, w, h, seg }
 		forecourtAt = { [0] = {}, [1] = {} }, -- forecourtAt[side][d][seg] = slotId (1F)
-		deckAt = { [0] = {}, [1] = {} },      -- deckAt[side][d][seg] = slotId (deck, level 1)
 		forecourtBase = {}, -- [side] = X where forecourt row 0 starts (outermost building back), nil = no building
-		deckBase = {},      -- [side] = like forecourtBase for pedestrian decks; without a building the outermost row edge
 		ignored = {},    -- [slotId] = true: module kept in its slot but not built (level conflict, orphan building)
 		segs = {},       -- [seg] = { minRow, maxRow }
 		minRow = 0, maxRow = 0, minSeg = 0, maxSeg = 0,
@@ -207,7 +206,7 @@ function layout.compute(modules)
 			end
 		elseif kind == layout.KIND.BUILDING then
 			L.buildings[id] = { module = m }
-		elseif kind == layout.KIND.FORECOURT and (level == layout.LEVEL.GROUND or level == layout.LEVEL.ELEVATED) then
+		elseif kind == layout.KIND.FORECOURT and level == layout.LEVEL.GROUND then
 			L.forecourts[id] = { module = m, level = level }
 		elseif kind == layout.KIND.CONCOURSE and L.concourses[seg] == nil then
 			L.concourses[seg] = id
@@ -232,9 +231,14 @@ function layout.compute(modules)
 			end
 		elseif kind == layout.KIND.STAIRS then
 			local c = L.cells[row] and L.cells[row][seg]
-			if c and c.kind == layout.KIND.PLATFORM and c.level == level then
+			local dir = (m and m.metadata and m.metadata.jpst_stairs_dir) or "down"
+			-- "up" stairs only make sense on 1F ground platforms (to 2F concourse)
+			if c and c.kind == layout.KIND.PLATFORM and c.level == level
+				and (dir == "down" or level == layout.LEVEL.GROUND) then
 				L.stairs[row] = L.stairs[row] or {}
 				L.stairs[row][seg] = id
+				L.stairsDir[row] = L.stairsDir[row] or {}
+				L.stairsDir[row][seg] = dir
 			else
 				L.ignored[id] = true
 			end
@@ -282,19 +286,36 @@ function layout.compute(modules)
 		end
 	end
 
-	-- A 2F concourse only spans ground rows: it would cut through an elevated viaduct.
+	-- A 2F concourse (z = 9 m) clears 1F ground rows and passes under 3F high viaducts (z = 18 m),
+	-- but would cut through a 2F elevated viaduct (z = 10 m).
 	for seg, id in pairs(L.concourses) do
-		local s = L.segs[seg]
-		local ok = s ~= nil
-		if ok then
-			for row = s.minRow, s.maxRow do
-				local c = L.cells[row] and L.cells[row][seg]
-				if c and c.level ~= layout.LEVEL.GROUND then ok = false end
-			end
-		end
-		if not ok then
+		if layout.canHaveConcourse(L, seg) then
+			L.concourseActive[seg] = true
+		else
 			L.concourses[seg] = nil
 			L.ignored[id] = true
+		end
+	end
+	-- Stairs-driven 2F concourse: 1F "up" stairs and 3F "down" stairs trigger a 2F concourse in their segment.
+	for row, segs in pairs(L.stairs) do
+		for seg, id in pairs(segs) do
+			local c = L.cells[row] and L.cells[row][seg]
+			local dir = L.stairsDir[row] and L.stairsDir[row][seg] or "down"
+			if c and c.level == layout.LEVEL.GROUND and dir == "up" then
+				if layout.canHaveConcourse(L, seg) then
+					L.concourseActive[seg] = true
+					L.concourseStairs[seg] = L.concourseStairs[seg] or {}
+					L.concourseStairs[seg][row] = true
+				else
+					L.stairs[row][seg] = nil
+					L.stairsDir[row][seg] = nil
+					L.ignored[id] = true
+				end
+			elseif c and c.level == layout.LEVEL.HIGH and dir == "down" and layout.canHaveConcourse(L, seg) then
+				L.concourseActive[seg] = true
+				L.concourseStairs[seg] = L.concourseStairs[seg] or {}
+				L.concourseStairs[seg][row] = true
+			end
 		end
 	end
 
@@ -327,45 +348,29 @@ function layout.compute(modules)
 			L.forecourtBase[b.side] = b.back
 		end
 	end
-	for side = 0, 1 do
-		local base = L.forecourtBase[side]
-		if base == nil then
-			for seg in pairs(L.segs) do
-				local xL, xR = layout.segEdges(L, seg)
-				if side == layout.SIDE.MINUS_X then
-					base = base and math.min(base, xL) or xL
-				else
-					base = base and math.max(base, xR) or xR
-				end
-			end
-		end
-		L.deckBase[side] = base
-	end
-
 	-- A forecourt module needs a building on its side in every column it covers and must stay inside
 	-- the forecourt grid without overlapping another forecourt module (lowest slot id wins).
 	for side = 0, 1 do
-		for d = 0, layout.FORECOURT_ROWS - 1 do L.forecourtAt[side][d] = {}; L.deckAt[side][d] = {} end
+		for d = 0, layout.FORECOURT_ROWS - 1 do L.forecourtAt[side][d] = {} end
 	end
 	local fids = {}
 	for id in pairs(L.forecourts) do fids[#fids + 1] = id end
 	table.sort(fids)
-	local function accept(id, side, d, w, h, seg, level)
+	local function accept(id, side, d, w, h, seg)
 		local f = L.forecourts[id]
 		f.side, f.d, f.w, f.h, f.seg = side, d, w, h, seg
-		local grid = layout.forecourtGrid(L, level)
 		for dd = d, d + h - 1 do
-			for s = seg, seg + w - 1 do grid[side][dd][s] = id end
+			for s = seg, seg + w - 1 do L.forecourtAt[side][dd][s] = id end
 		end
 	end
 	-- Bus bays may also continue past the buildings: next to a building column or another bay (chained,
 	-- so they are retried until nothing new fits).
 	local pending = {}
 	for _, id in ipairs(fids) do
-		local _, level, row, seg = layout.decode(id)
+		local _, _, row, seg = layout.decode(id)
 		local side, d, w, h = layout.forecourtDecodeRow(row)
-		if layout.forecourtFits(L, side, d, w, h, seg, nil, level) then
-			accept(id, side, d, w, h, seg, level)
+		if layout.forecourtFits(L, side, d, w, h, seg) then
+			accept(id, side, d, w, h, seg)
 		elseif layout.isBayModule(L.forecourts[id].module) then
 			pending[#pending + 1] = id
 		else
@@ -378,10 +383,10 @@ function layout.compute(modules)
 		progress = false
 		local rest = {}
 		for _, id in ipairs(pending) do
-			local _, level, row, seg = layout.decode(id)
+			local _, _, row, seg = layout.decode(id)
 			local side, d, w, h = layout.forecourtDecodeRow(row)
-			if layout.forecourtFits(L, side, d, w, h, seg, nil, level, true) then
-				accept(id, side, d, w, h, seg, level)
+			if layout.forecourtFits(L, side, d, w, h, seg, nil, true) then
+				accept(id, side, d, w, h, seg)
 				progress = true
 			else
 				rest[#rest + 1] = id
@@ -396,13 +401,6 @@ function layout.compute(modules)
 	return L
 end
 
--- Whether a forecourt module of w x h cells at (side, d, seg) fits: inside the grid, a building in every
--- covered column, and no other module of the same level (other than `selfId`) in the covered cells.
--- 1F plazas (level 0) and decks (level 1) have separate grids, so a deck may stand over a plaza.
-function layout.forecourtGrid(L, level)
-	return (level == layout.LEVEL.ELEVATED) and L.deckAt or L.forecourtAt
-end
-
 function layout.isBayModule(m)
 	return type(m) == "table" and m.metadata ~= nil and m.metadata.jpst_bus_bay == true
 end
@@ -414,24 +412,22 @@ local function bayAnchor(L, side, s, selfId)
 	return occ ~= nil and occ ~= selfId and L.forecourts[occ] ~= nil and layout.isBayModule(L.forecourts[occ].module)
 end
 
--- `ext`: bus bay in the first cell row, 1F only; the columns need no building as long as one of them has
--- one or the column next to the module is a bay anchor.
-function layout.forecourtFits(L, side, d, w, h, seg, selfId, level, ext)
+-- Whether a forecourt module of w x h cells at (side, d, seg) fits: inside the grid, a building in every
+-- covered column, and no other forecourt module (other than `selfId`) in the covered cells.
+-- `ext`: bus bay in the first cell row; the columns need no building as long as one of them has one or
+-- the column next to the module is a bay anchor.
+function layout.forecourtFits(L, side, d, w, h, seg, selfId, ext)
 	if side > layout.SIDE.PLUS_X or w < 1 or w > layout.MAX_FORECOURT_W or h < 1 or d < 0
 		or d + h > layout.FORECOURT_ROWS then
 		return false
 	end
-	if ext and (d ~= 0 or h ~= 1 or level == layout.LEVEL.ELEVATED or not L.forecourtBase[side]) then return false end
-	local grid = layout.forecourtGrid(L, level)
+	if ext and (d ~= 0 or h ~= 1 or not L.forecourtBase[side]) then return false end
 	local anchored = false
 	for s = seg, seg + w - 1 do
 		if L.buildingAt[side][s] then anchored = true
-		elseif level == layout.LEVEL.ELEVATED then
-			-- a pedestrian deck only needs the station's own columns, not a building
-			if not L.segs[s] or L.concourses[s] then return false end
 		elseif not ext then return false end
 		for dd = d, d + h - 1 do
-			local occ = grid[side][dd] and grid[side][dd][s]
+			local occ = L.forecourtAt[side][dd] and L.forecourtAt[side][dd][s]
 			if occ and occ ~= selfId then return false end
 		end
 	end
@@ -459,6 +455,50 @@ function layout.hasStairs(L, row, seg)
 	return L.stairs[row] ~= nil and L.stairs[row][seg] ~= nil
 end
 
+function layout.stairsDir(L, row, seg)
+	return L.stairsDir[row] and L.stairsDir[row][seg] or nil
+end
+
+-- Whether a 2F concourse (z = 9 m) can span segment `seg`: needs at least one row and no 2F elevated (10 m) row.
+function layout.canHaveConcourse(L, seg)
+	local s = L.segs[seg]
+	if not s then return false end
+	for row = s.minRow, s.maxRow do
+		local c = L.cells[row] and L.cells[row][seg]
+		if c and c.level == layout.LEVEL.ELEVATED then return false end
+	end
+	return true
+end
+
+-- Whether the platform at (row, seg) should cut the floor stairwell down to B1F (1F) or 1F (2F elevated,
+-- or 3F high when no 2F concourse is active in seg).
+function layout.hasDownStairs(L, row, seg)
+	if not layout.hasStairs(L, row, seg) then return false end
+	if layout.stairsDir(L, row, seg) == "up" then return false end
+	local c = layout.get(L, row, seg)
+	if c and c.level == layout.LEVEL.HIGH and L.concourseActive[seg] then return false end
+	return true
+end
+
+-- Platforms in `seg` that connect to its 2F concourse: if any platform in `seg` has 2F-connecting stairs
+-- (1F "up" or 3F "down"), connect those; otherwise (explicit concourse module with no 2F stairs), connect all.
+function layout.concoursePlatforms(L, seg)
+	local s = L.segs[seg]
+	if not s then return {} end
+	local cs = L.concourseStairs[seg]
+	local hasExplicit = cs ~= nil and next(cs) ~= nil
+	local out = {}
+	for row = s.minRow, s.maxRow do
+		local c = layout.get(L, row, seg)
+		if c and c.kind == layout.KIND.PLATFORM and c.level ~= layout.LEVEL.ELEVATED then
+			if not hasExplicit or cs[row] then
+				table.insert(out, { row = row, cell = c })
+			end
+		end
+	end
+	return out
+end
+
 function layout.hasRoof(L, row, seg)
 	return L.roofs[row] ~= nil and L.roofs[row][seg] ~= nil
 end
@@ -479,8 +519,12 @@ function layout.rowLevel(L, row)
 	return L.rowLevel[row]
 end
 
+function layout.isElevatedLevel(level)
+	return level ~= nil and level > layout.LEVEL.GROUND
+end
+
 function layout.isElevated(L, row)
-	return L.rowLevel[row] == layout.LEVEL.ELEVATED
+	return layout.isElevatedLevel(L.rowLevel[row])
 end
 
 -- Cell frame stays at ground level (z=0) for every level; modules add their own height.
@@ -539,8 +583,8 @@ end
 -- Forecourt frame: origin at the centre of the covered cells, local +X along the tracks, local +Y towards
 -- the station (same orientation as the building frame). Cell row d starts FORECOURT_CELL * d outside the
 -- forecourt base line.
-function layout.forecourtTransf(L, side, seg, d, w, h, level)
-	local base = (level == layout.LEVEL.ELEVATED and L.deckBase or L.forecourtBase)[side]
+function layout.forecourtTransf(L, side, seg, d, w, h)
+	local base = L.forecourtBase[side]
 	if not base then return nil end
 	local C = layout.FORECOURT_CELL
 	local dir = (side == layout.SIDE.MINUS_X) and -1 or 1
@@ -563,7 +607,8 @@ function layout.forecourtGap(L, side, s)
 	return math.abs(L.forecourtBase[side] - b.back)
 end
 
--- Runs of adjacent elevated rows in a segment: { { first = row, last = row }, ... } from -X to +X.
+-- Runs of adjacent elevated rows of the same level in a segment:
+-- { { first = row, last = row, level = level }, ... } from -X to +X.
 function layout.elevatedBlocks(L, seg)
 	local blocks = {}
 	local s = L.segs[seg]
@@ -571,11 +616,11 @@ function layout.elevatedBlocks(L, seg)
 	local cur
 	for row = s.minRow, s.maxRow do
 		local c = L.cells[row] and L.cells[row][seg]
-		if c and c.level == layout.LEVEL.ELEVATED then
-			if cur and cur.last == row - 1 then
+		if c and layout.isElevatedLevel(c.level) then
+			if cur and cur.last == row - 1 and cur.level == c.level then
 				cur.last = row
 			else
-				cur = { first = row, last = row }
+				cur = { first = row, last = row, level = c.level }
 				table.insert(blocks, cur)
 			end
 		end
