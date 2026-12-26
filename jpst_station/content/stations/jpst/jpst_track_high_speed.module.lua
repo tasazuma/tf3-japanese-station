@@ -12,7 +12,7 @@ function data()
 		description = {
 			name = _("JPST_TRACK_HIGH_SPEED_NAME"),
 			description = _("JPST_TRACK_DESC"),
-			icon = "::/infrastructure/track/high_speed/high_speed.tga",
+			icon = "jpst_station::/stations/jpst/icons/track_ground_high_speed.tga",
 			previewIcon = "::/infrastructure/track/high_speed/high_speed_preview.tga",
 		},
 		type = "jpst_track",

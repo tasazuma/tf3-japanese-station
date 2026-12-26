@@ -32,7 +32,7 @@ function data()
 		description = {
 			name = _("JPST_PLATFORM_10_NAME"),
 			description = _("JPST_PLATFORM_DESC"),
-			icon = "::/stations/rail/modular_station/platform_passenger_era_c.tga",
+			icon = "jpst_station::/stations/jpst/icons/platform_ground_10.tga",
 			previewIcon = "::/stations/rail/modular_station/platform_passenger_era_c_preview.tga",
 		},
 		type = "jpst_platform",

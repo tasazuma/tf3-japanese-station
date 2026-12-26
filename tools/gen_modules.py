@@ -87,6 +87,8 @@ def gen_tracks():
                 key = f"{t.upper()}{c.upper()}{'_NOPOLE' if nopole else ''}"
                 # no-pole tracks are electrified only; adding catenary to the bare track gives the normal poles
                 add = None if cat else other
+                icon_suffix = ("_cat" if cat else "") + ("_np" if nopole else "")
+                icon_path = f"{MOD}icons/track_{level}_{t}{icon_suffix}.tga"
                 write(track_file(t, cat, infix, nopole), HEADER + f'''function data()
 	return {{
 		availability = {{ yearFrom = 0, yearTo = 0 }},
@@ -98,7 +100,7 @@ def gen_tracks():
 		description = {{
 			name = _("JPST_TRACK_{str_infix}{key}_NAME"),
 			description = _("JPST_TRACK_{str_infix}DESC"),
-			icon = "::/infrastructure/track/{t}/{t}{c}.tga",
+			icon = "{icon_path}",
 			previewIcon = "::/infrastructure/track/{t}/{t}{c}_preview.tga",
 		}},
 		type = "jpst_track{slot_suffix}",
@@ -263,7 +265,7 @@ function data()
 		description = {{
 			name = _("JPST_PLATFORM_{str_infix}{key.upper()}_NAME"),
 			description = _("JPST_PLATFORM_{str_infix}DESC"),
-			icon = "::/stations/rail/modular_station/{icon}.tga",
+			icon = "{MOD}icons/platform_{level}_{w}.tga",
 			previewIcon = "::/stations/rail/modular_station/{icon}_preview.tga",
 		}},
 		type = "jpst_platform{slot_suffix}",

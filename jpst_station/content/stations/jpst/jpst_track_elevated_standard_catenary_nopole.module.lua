@@ -12,7 +12,7 @@ function data()
 		description = {
 			name = _("JPST_TRACK_ELEVATED_STANDARD_CATENARY_NOPOLE_NAME"),
 			description = _("JPST_TRACK_ELEVATED_DESC"),
-			icon = "::/infrastructure/track/standard/standard_catenary.tga",
+			icon = "jpst_station::/stations/jpst/icons/track_elevated_standard_cat_np.tga",
 			previewIcon = "::/infrastructure/track/standard/standard_catenary_preview.tga",
 		},
 		type = "jpst_track_elevated",
