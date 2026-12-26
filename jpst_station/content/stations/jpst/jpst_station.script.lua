@@ -213,17 +213,20 @@ local function addSlots(result, L, modules)
 		end
 	end
 
-	-- Forecourt slots of every size behind the station buildings (only where buildings stand, 1F only).
+	-- Forecourt slots of every size behind the station buildings (1F, across the station's segments on any
+	-- side that has a building).
 	local C = layout.FORECOURT_CELL
 	for _, side in ipairs({ layout.SIDE.MINUS_X, layout.SIDE.PLUS_X }) do
-		for seg, _ in pairs(L.buildingAt[side]) do
-			for d = 0, layout.FORECOURT_ROWS - 1 do
-				for h = 1, layout.FORECOURT_ROWS - d do
-					for w = 1, layout.MAX_FORECOURT_W do
-						local id = layout.encode(KIND.FORECOURT, GROUND, layout.forecourtRow(side, d, w, h), seg)
-						if layout.forecourtFits(L, side, d, w, h, seg, id) then
-							local hx, hy = w * C / 2 - 0.5, h * C / 2 - 0.5
-							addSlot(id, layout.forecourtTransf(L, side, seg, d, w, h), layout.forecourtSlotType(w, h), { hx, hx, hy, hy })
+		if L.forecourtBase[side] then
+			for seg, _ in pairs(L.segs) do
+				for d = 0, layout.FORECOURT_ROWS - 1 do
+					for h = 1, layout.FORECOURT_ROWS - d do
+						for w = 1, layout.MAX_FORECOURT_W do
+							local id = layout.encode(KIND.FORECOURT, GROUND, layout.forecourtRow(side, d, w, h), seg)
+							if layout.forecourtFits(L, side, d, w, h, seg, id) then
+								local hx, hy = w * C / 2 - 0.5, h * C / 2 - 0.5
+								addSlot(id, layout.forecourtTransf(L, side, seg, d, w, h), layout.forecourtSlotType(w, h), { hx, hx, hy, hy })
+							end
 						end
 					end
 				end

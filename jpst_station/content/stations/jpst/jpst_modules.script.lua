@@ -991,7 +991,7 @@ local function updateForecourt(captureParams, result, transform, tag, slotId, ad
 			pts[#pts + 1] = { x, hy, 0 }
 			layout.addLane(cs, pts, LANE_WIDTH, true, transform)
 		end
-		if f.d == 0 then
+		if f.d == 0 and L.buildingAt[f.side][s] then
 			-- bridge the gap to a shallower building and reach its street lane (3 m inside its back)
 			local gap = layout.forecourtGap(L, f.side, s)
 			if gap > 0.01 then
@@ -1218,7 +1218,7 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 		for idx = #g.rows, 1, -1 do cpts[#cpts + 1] = { x, g.rows[idx].walkY, 0 } end
 		cpts[#cpts + 1] = { x, hy, 0 }
 		layout.addLane(cs, cpts, LANE_WIDTH, true, transform)
-		if f.d == 0 then
+		if f.d == 0 and L.buildingAt[f.side][s] then
 			local gap = layout.forecourtGap(L, f.side, s)
 			if gap > 0.01 then
 				addBox(cs, transform, x - C / 2, hy, x + C / 2, hy + gap, nil, align, sidewalk)

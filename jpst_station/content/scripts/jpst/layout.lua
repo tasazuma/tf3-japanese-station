@@ -412,19 +412,19 @@ local function bayAnchor(L, side, s, selfId)
 	return occ ~= nil and occ ~= selfId and L.forecourts[occ] ~= nil and layout.isBayModule(L.forecourts[occ].module)
 end
 
--- Whether a forecourt module of w x h cells at (side, d, seg) fits: inside the grid, a building in every
--- covered column, and no other forecourt module (other than `selfId`) in the covered cells.
--- `ext`: bus bay in the first cell row; the columns need no building as long as one of them has one or
--- the column next to the module is a bay anchor.
+-- Whether a forecourt module of w x h cells at (side, d, seg) fits: inside the grid, a building on that
+-- side (to set the forecourt base line), every covered column within the station's segments, and no other
+-- forecourt module (other than `selfId`) in the covered cells.
+-- `ext`: bus bay in the first cell row continuing past the station's segments next to a building or bay.
 function layout.forecourtFits(L, side, d, w, h, seg, selfId, ext)
 	if side > layout.SIDE.PLUS_X or w < 1 or w > layout.MAX_FORECOURT_W or h < 1 or d < 0
-		or d + h > layout.FORECOURT_ROWS then
+		or d + h > layout.FORECOURT_ROWS or not L.forecourtBase[side] then
 		return false
 	end
-	if ext and (d ~= 0 or h ~= 1 or not L.forecourtBase[side]) then return false end
+	if ext and (d ~= 0 or h ~= 1) then return false end
 	local anchored = false
 	for s = seg, seg + w - 1 do
-		if L.buildingAt[side][s] then anchored = true
+		if L.segs[s] then anchored = true
 		elseif not ext then return false end
 		for dd = d, d + h - 1 do
 			local occ = L.forecourtAt[side][dd] and L.forecourtAt[side][dd][s]
