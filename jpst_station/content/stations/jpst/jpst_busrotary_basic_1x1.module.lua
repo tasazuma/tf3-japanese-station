@@ -14,7 +14,7 @@ local config = {
 		{ id = "::/assets/streets/street_light_eu_c.mdl", x = 7, y = 0.8, rotZ = 0 },
 	},
 	models = {
-		{ id = "::/assets/vegetation/trees/brleaf_01/brleaf_01.mdl", x = 0, y = 0.5, rotZ = 0 },
+		{ id = "::/assets/vegetation/trees/brleaf_01/brleaf_01.mdl", x = 0, y = -1.0, rotZ = 0 },
 	},
 }
 

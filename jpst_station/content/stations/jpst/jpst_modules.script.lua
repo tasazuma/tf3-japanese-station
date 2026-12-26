@@ -1048,22 +1048,45 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 	local w, h = f.w, f.h
 	local g = layout.rotaryGeometry(w, h)
 	local hx, hy = g.hx, g.hy
-	transform = layout.forecourtTransf(L, f.side, f.seg, f.d, w, h, f.level)
+	transform = layout.forecourtTransf(L, f.side, f.seg, f.d, w, h)
 	local align = cfg.terrain or "EQUAL"
 	local sidewalk = cfg.sidewalkGround or ROTARY_SIDEWALK
 
+	-- Extend street stub 12 m outside -hy (20 m total) when no forecourt module sits behind row d + h
+	local hasBehind = false
+	if f.d + h < layout.FORECOURT_ROWS then
+		local rowBehind = L.forecourtAt[f.side][f.d + h]
+		if rowBehind then
+			for s = f.seg, f.seg + w - 1 do
+				if rowBehind[s] then hasBehind = true break end
+			end
+		end
+	end
+	local stubExt = hasBehind and 0 or layout.ROTARY.STUB_EXT
+	local stubY = -hy - stubExt
+
 	addBox(cs, transform, -hx, -hy, hx, g.kerbY, nil, align, cfg.ground or ROTARY_GROUND)
 	addBox(cs, transform, -hx, g.kerbY, hx, hy, nil, align, sidewalk)
+	if stubExt > 0 then
+		addBox(cs, transform, -6, stubY, 6, -hy, nil, align, nil)
+	end
+	for _, r in ipairs(g.rows) do
+		if r.isIsland then
+			addBox(cs, transform, -g.stopX, r.kerbY, g.stopX, r.topY, nil, align, sidewalk)
+		end
+	end
 	local is = g.island
 	if is[3] > is[1] and is[4] > is[2] then
 		addBox(cs, transform, is[1], is[2], is[3], is[4], nil, align, cfg.islandGround or ROTARY_ISLAND)
 	end
 
-	for _, st in ipairs(g.stops) do
-		local cx = (st[1] + st[2]) / 2
-		for _, m in ipairs(cfg.stopModels or {}) do
-			local id, t = buildingModelTransf(m)
-			addModelTo(cs.models, id, transform, transf.mul(transf.transl(vec3.new(cx, g.kerbY, 0)), t), tag)
+	for _, r in ipairs(g.rows) do
+		for _, st in ipairs(r.stops) do
+			local cx = (st[1] + st[2]) / 2
+			for _, m in ipairs(cfg.stopModels or {}) do
+				local id, t = buildingModelTransf(m)
+				addModelTo(cs.models, id, transform, transf.mul(transf.transl(vec3.new(cx, r.kerbY, 0)), t), tag)
+			end
 		end
 	end
 	for _, m in ipairs(cfg.models or {}) do
@@ -1073,80 +1096,128 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 
 	-- street stub: outer node snaps to a road; its two driving lanes meet the loop at x = +-2.5
 	J.streets = J.streets or {}
-	local tng = ldir(transform, 0, g.entryY + hy, 0)
+	local tng = ldir(transform, 0, g.entryY - stubY, 0)
 	table.insert(J.streets, {
 		type = "STREET",
 		params = {
 			type = cfg.streetTemplate or "::/infrastructure/street/constructions/entrance_new.street_template",
 			tramTrackType = "NO",
 		},
-		edges = { { lpt(transform, 0, -hy, 0), tng }, { lpt(transform, 0, g.entryY, 0), tng } },
+		edges = { { lpt(transform, 0, stubY, 0), tng }, { lpt(transform, 0, g.entryY, 0), tng } },
 		snapNodes = { 0 },
 	})
 
-	-- bus loop
-	layout.addCurveLane(cs, g.inbound, BUS_LANE_WIDTH, BUS_MODES, { 0, 1, 0 }, { -1, 0, 0 }, transform)
-	layout.addCurveLane(cs, g.outbound, BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { 0, -1, 0 }, transform)
+	-- bus loop (CCW for right-hand traffic: enter +2.5, stops heading -X, leave -2.5)
+	if #g.rows == 1 then
+		layout.addCurveLane(cs, g.inbound, BUS_LANE_WIDTH, BUS_MODES, { 0, 1, 0 }, { -1, 0, 0 }, transform)
+		layout.addCurveLane(cs, g.outbound, BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { 0, -1, 0 }, transform)
+	else
+		local rLast = g.rows[#g.rows]
+		layout.addCurveLane(cs, g.inbound, BUS_LANE_WIDTH, BUS_MODES, { 0, 1, 0 }, { 0, 1, 0 }, transform)
+		layout.addCurveLane(cs, g.outbound, BUS_LANE_WIDTH, BUS_MODES, { 0, -1, 0 }, { 0, -1, 0 }, transform)
+		for idx, r in ipairs(g.rows) do
+			if idx == #g.rows then
+				layout.addCurveLane(cs, { { g.distX, r.laneY, 0 }, { g.stopX, r.laneY, 0 } },
+					BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { -1, 0, 0 }, transform)
+				layout.addCurveLane(cs, { { -g.stopX, r.laneY, 0 }, { -g.distX, r.laneY, 0 } },
+					BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { -1, 0, 0 }, transform)
+			else
+				local midY = (rLast.laneY + r.laneY) / 2
+				layout.addCurveLane(cs, { { g.distX, rLast.laneY, 0 }, { g.distX, midY, 0 }, { g.stopX, r.laneY, 0 } },
+					BUS_LANE_WIDTH, BUS_MODES, { 0, 1, 0 }, { -1, 0, 0 }, transform)
+				layout.addCurveLane(cs, { { -g.stopX, r.laneY, 0 }, { -g.distX, midY, 0 }, { -g.distX, rLast.laneY, 0 } },
+					BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { 0, -1, 0 }, transform)
+			end
+		end
+	end
 
-	-- sidewalk along the stops: nodes at the stop ends, stop centres and the column connectors
+	-- sidewalk along each boarding row: nodes at stop ends, stop centres and column connectors
 	local cols = {}
 	for s = f.seg, f.seg + w - 1 do cols[#cols + 1] = layout.forecourtColumnX(f.side, f.seg, w, s) end
-	local function walkPoints(x1, x0)
+	local function walkPoints(x1, x0, wy)
 		local xs = { x1, x0, (x1 + x0) / 2 }
 		for _, x in ipairs(cols) do if x < x1 - 0.01 and x > x0 + 0.01 then xs[#xs + 1] = x end end
 		table.sort(xs, function(a, b) return a > b end)
 		local pts, last = {}, nil
 		for _, x in ipairs(xs) do
-			if not last or math.abs(x - last) > 0.01 then pts[#pts + 1] = { x, g.walkY, 0 } end
+			if not last or math.abs(x - last) > 0.01 then pts[#pts + 1] = { x, wy, 0 } end
 			last = x
 		end
 		return pts
 	end
 	J.busStops = J.busStops or {}
-	for _, st in ipairs(g.stops) do
-		local mid = (st[1] + st[2]) / 2
-		local vl = layout.addCurveLane(cs, { { st[1], g.stopY, 0 }, { mid, g.stopY, 0 }, { st[2], g.stopY, 0 } },
-			BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { -1, 0, 0 }, transform)
-		local pts = walkPoints(st[1], st[2])
-		local pl = layout.addLane(cs, pts, LANE_WIDTH, false, transform)
-		local personEdges, personNodes = {}, {}
-		for e = 0, #pts - 2 do
-			personEdges[#personEdges + 1] = { pl, e }
-			personNodes[#personNodes + 1] = { pl, 2 * e }
+	for _, r in ipairs(g.rows) do
+		if r.useBypass then
+			local bpts = { { r.stops[1][1], r.passY, 0 } }
+			for _, st in ipairs(r.stops) do bpts[#bpts + 1] = { st[2], r.passY, 0 } end
+			layout.addCurveLane(cs, bpts, BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { -1, 0, 0 }, transform)
 		end
-		personNodes[#personNodes + 1] = { pl, 2 * (#pts - 2) + 1 }
-		table.insert(J.busStops, {
-			personEdges = personEdges,
-			personNodes = personNodes,
-			vehicleNode = { vl, 2 },
-			vehicleEdges = { { vl, 0 }, { vl, 1 } },
-			length = st[1] - st[2],
-		})
+		for _, st in ipairs(r.stops) do
+			local mid = (st[1] + st[2]) / 2
+			local vl, stopLen
+			if r.useBypass then
+				local sx1, sx0 = st[1] - g.taper, st[2] + g.taper
+				layout.addCurveLane(cs, { { st[1], r.passY, 0 }, { sx1, r.stopY, 0 } },
+					BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { -1, 0, 0 }, transform)
+				vl = layout.addCurveLane(cs, { { sx1, r.stopY, 0 }, { mid, r.stopY, 0 }, { sx0, r.stopY, 0 } },
+					BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { -1, 0, 0 }, transform)
+				layout.addCurveLane(cs, { { sx0, r.stopY, 0 }, { st[2], r.passY, 0 } },
+					BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { -1, 0, 0 }, transform)
+				stopLen = sx1 - sx0
+			else
+				vl = layout.addCurveLane(cs, { { st[1], r.stopY, 0 }, { mid, r.stopY, 0 }, { st[2], r.stopY, 0 } },
+					BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { -1, 0, 0 }, transform)
+				stopLen = st[1] - st[2]
+			end
+			local pts = walkPoints(st[1], st[2], r.walkY)
+			local pl = layout.addLane(cs, pts, LANE_WIDTH, false, transform)
+			local personEdges, personNodes = {}, {}
+			for e = 0, #pts - 2 do
+				personEdges[#personEdges + 1] = { pl, e }
+				personNodes[#personNodes + 1] = { pl, 2 * e }
+			end
+			personNodes[#personNodes + 1] = { pl, 2 * (#pts - 2) + 1 }
+			table.insert(J.busStops, {
+				personEdges = personEdges,
+				personNodes = personNodes,
+				vehicleNode = { vl, 2 },
+				vehicleEdges = { { vl, 0 }, { vl, 1 } },
+				length = stopLen,
+			})
+		end
 	end
 
-	-- sidewalk ends to the side edges, then along the side edges through the cell-centre rows
+	-- sidewalk ends to the side edges, then along the side edges through every boarding row & cell-centre row
 	local C = layout.FORECOURT_CELL
 	for _, sx in ipairs({ 1, -1 }) do
-		local edge = { { sx * hx, g.walkY, 0 } }
-		for j = h - 1, 0, -1 do
-			local y = -hy + C / 2 + j * C
-			if y < g.walkY - 0.01 then edge[#edge + 1] = { sx * hx, y, 0 } end
+		local ys = { -hy }
+		for _, r in ipairs(g.rows) do ys[#ys + 1] = r.walkY end
+		for j = 0, h - 1 do ys[#ys + 1] = -hy + C / 2 + j * C end
+		table.sort(ys, function(a, b) return a > b end)
+		local edge, lastY = {}, nil
+		for _, y in ipairs(ys) do
+			if not lastY or math.abs(y - lastY) > 0.01 then edge[#edge + 1] = { sx * hx, y, 0 } end
+			lastY = y
 		end
-		edge[#edge + 1] = { sx * hx, -hy, 0 }
 		layout.addLane(cs, edge, LANE_WIDTH, true, transform)
-		local inner = { { sx * g.stopX, g.walkY, 0 } }
-		for _, x in ipairs(cols) do
-			if sx * x > g.stopX + 0.01 and sx * x < hx - 0.01 then inner[#inner + 1] = { x, g.walkY, 0 } end
+		for _, r in ipairs(g.rows) do
+			local inner = { { sx * g.stopX, r.walkY, 0 } }
+			for _, x in ipairs(cols) do
+				if sx * x > g.stopX + 0.01 and sx * x < hx - 0.01 then inner[#inner + 1] = { x, r.walkY, 0 } end
+			end
+			inner[#inner + 1] = { sx * hx, r.walkY, 0 }
+			table.sort(inner, function(a, b) return sx * a[1] < sx * b[1] end)
+			layout.addLane(cs, inner, LANE_WIDTH, true, transform)
 		end
-		inner[#inner + 1] = { sx * hx, g.walkY, 0 }
-		table.sort(inner, function(a, b) return sx * a[1] < sx * b[1] end)
-		layout.addLane(cs, inner, LANE_WIDTH, true, transform)
 	end
 
-	-- towards the station: every column to the module edge; in row 0 across the gap to the street lane
+	-- towards the station: crosswalks between boarding rows along each column, then to the building street lane
 	for s = f.seg, f.seg + w - 1 do
 		local x = layout.forecourtColumnX(f.side, f.seg, w, s)
-		layout.addLane(cs, { { x, g.walkY, 0 }, { x, hy, 0 } }, LANE_WIDTH, true, transform)
+		local cpts = {}
+		for idx = #g.rows, 1, -1 do cpts[#cpts + 1] = { x, g.rows[idx].walkY, 0 } end
+		cpts[#cpts + 1] = { x, hy, 0 }
+		layout.addLane(cs, cpts, LANE_WIDTH, true, transform)
 		if f.d == 0 then
 			local gap = layout.forecourtGap(L, f.side, s)
 			if gap > 0.01 then

@@ -923,15 +923,22 @@ local function rotCheck(label, m, expectStops, expectIgnored)
 			placed = placed + 1
 			local g = layout.rotaryGeometry(f.w, f.h)
 			local tf = layout.forecourtTransf(L, f.side, f.seg, f.d, f.w, f.h, f.level)
+			local hasBehind = false
+			if f.d + f.h < layout.FORECOURT_ROWS and L.forecourtAt[f.side][f.d + f.h] then
+				for s = f.seg, f.seg + f.w - 1 do
+					if L.forecourtAt[f.side][f.d + f.h][s] then hasBehind = true break end
+				end
+			end
+			local stubY = -g.hy - (hasBehind and 0 or layout.ROTARY.STUB_EXT)
 			local found = false
 			for _, el in ipairs(r.edgeLists) do
 				if el.type == "STREET" then
-					local ox, oy = wpt(tf, 0, -g.hy, 0)
+					local ox, oy = wpt(tf, 0, stubY, 0)
 					local p = el.edges[1][1]
 					if math.abs(p[1] - ox) < 0.01 and math.abs(p[2] - oy) < 0.01 then found = true end
 				end
 			end
-			if not found then fail[#fail + 1] = "stub not at the outer edge" end
+			if not found then fail[#fail + 1] = "stub not at expected outer point" end
 			local ix, iy = wpt(tf, 2.5, g.entryY, 0)
 			local ox2, oy2 = wpt(tf, -2.5, g.entryY, 0)
 			local a, b = compAt(ix, iy, 0), compAt(ox2, oy2, 0)
@@ -961,6 +968,10 @@ for lvl = 1, 2 do
 	rotCheck("lvl " .. lvl .. " 1x1", m, 1)
 	m[fcid(MINUS, 0, 2, 1, s0 + 1)] = ROT(2, 1)
 	rotCheck("lvl " .. lvl .. " 1x1 + 2x1", m, 3)
+	-- 2x2 large multi-island bus pool (4 stops)
+	local m4 = script.createTemplateFn({}, { jpst_building = 2, jpst_length = 3, jpst_tracks = 2, jpst_level = lvl })
+	m4[fcid(MINUS, 0, 2, 2, s0)] = ROT(2, 2)
+	rotCheck("lvl " .. lvl .. " 2x2 bus pool", m4, 4)
 	-- a plaza between the rotary and the station; a plaza beside it
 	local m2 = script.createTemplateFn({}, { jpst_building = 2, jpst_length = 3, jpst_tracks = 2, jpst_level = lvl })
 	m2[fcid(MINUS, 0, 2, 1, s0)] = PAVED(2, 1)

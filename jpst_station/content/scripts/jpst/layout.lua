@@ -663,40 +663,81 @@ function layout.concourseSlotTransf(L, seg)
 	return transf.transl(vec3.new((xL + xR) / 2, layout.segY(seg), layout.CONCOURSE_Z))
 end
 
--- Bus rotary (バスロータリー): a 1F forecourt module; geometry in the forecourt frame (+Y towards the station).
+-- Bus rotary (バスロータリー / 大規模バスプール): a 1F forecourt module; geometry in the forecourt frame
+-- (+Y towards the station). Buses run counter-clockwise (right-hand traffic: enter at +2.5, stops heading -X
+-- so right-hand doors face the +Y sidewalk, leave at -2.5).
+-- h == 1: single boarding row along the station side (with an island-side bypass lane when w >= 2).
+-- h >= 2: multi-island bus pool (station-side row + central boarding island, 4+ independent stops).
 layout.ROTARY = {
-	SIDEWALK = 8,   -- sidewalk depth on the station side
-	STOP = 10,      -- bus stop lane: hy - STOP
-	WALK = 6.5,     -- sidewalk lane: hy - WALK
-	ENTRY = 8,      -- street stub length from the outer edge
-	TURN = 12,      -- stop straight ends at +-(hx - TURN)
+	SIDEWALK = 8,    -- sidewalk / island depth
+	STOP = 10,       -- bus stop lane offset from row top edge
+	PASS = 13.5,     -- bypass (overtaking) lane offset from row top edge
+	WALK = 6.5,      -- sidewalk pedestrian lane offset from row top edge
+	ENTRY = 8,       -- street stub length inside the outer edge
+	STUB_EXT = 12,   -- street stub extension outside -hy (total 20 m, clears 4-6 lane arterial crossings)
+	TURN = 12,       -- stop straight ends at +-(hx - TURN)
+	TAPER = 4,       -- lane-change taper into/out of each stop pocket
 }
 
 function layout.rotaryGeometry(w, h)
 	local R = layout.ROTARY
 	local C = layout.FORECOURT_CELL
 	local hx, hy = w * C / 2, h * C / 2
-	local g = { hx = hx, hy = hy }
-	g.kerbY = hy - R.SIDEWALK
-	g.stopY = hy - R.STOP
-	g.walkY = hy - R.WALK
+	local g = { hx = hx, hy = hy, w = w, h = h }
 	g.entryY = -hy + R.ENTRY
 	g.stopX = hx - R.TURN
-	local midY = (g.entryY + 4 + g.stopY) / 2
-	g.inbound = { { 2.5, g.entryY, 0 }, { hx - 9, g.entryY + 4, 0 }, { hx - 6, midY, 0 }, { g.stopX, g.stopY, 0 } }
+	g.taper = R.TAPER
+
+	local function makeStops()
+		local stops = {}
+		for i = w - 1, 0, -1 do
+			local x1 = math.min(-hx + (i + 1) * C, g.stopX)
+			local x0 = math.max(-hx + i * C, -g.stopX)
+			if x1 - x0 > 1 then stops[#stops + 1] = { x1, x0 } end
+		end
+		return stops
+	end
+
+	-- Boarding rows from station side (+Y) downward
+	local rowTops = { hy }
+	if h >= 2 then rowTops[#rowTops + 1] = hy - 20 end -- central boarding island (y = +12..+20 for 2x2)
+	g.rows = {}
+	for idx, topY in ipairs(rowTops) do
+		local stops = makeStops()
+		local useBypass = (#stops >= 2)
+		g.rows[#g.rows + 1] = {
+			topY = topY,
+			kerbY = topY - R.SIDEWALK,
+			stopY = topY - R.STOP,
+			passY = topY - R.PASS,
+			walkY = topY - R.WALK,
+			isIsland = idx > 1,
+			stops = stops,
+			useBypass = useBypass,
+			laneY = useBypass and (topY - R.PASS) or (topY - R.STOP),
+		}
+	end
+
+	-- Convenience aliases for the primary (station-side) row
+	local r1 = g.rows[1]
+	local rLast = g.rows[#g.rows]
+	g.kerbY, g.stopY, g.walkY, g.stops = r1.kerbY, r1.stopY, r1.walkY, r1.stops
+
+	if #g.rows == 1 then
+		local midY = (g.entryY + 4 + r1.laneY) / 2
+		g.inbound = { { 2.5, g.entryY, 0 }, { hx - 9, g.entryY + 4, 0 }, { hx - 6, midY, 0 }, { g.stopX, r1.laneY, 0 } }
+	else
+		-- Multi-island distributor: enter up the +X edge to the lowest row's laneY, then branch to every row
+		g.distX = hx - 6
+		local midY = (g.entryY + 4 + rLast.laneY) / 2
+		g.inbound = { { 2.5, g.entryY, 0 }, { hx - 9, g.entryY + 4, 0 }, { g.distX, midY, 0 }, { g.distX, rLast.laneY, 0 } }
+	end
 	g.outbound = {}
 	for i = #g.inbound, 1, -1 do
 		local p = g.inbound[i]
 		g.outbound[#g.outbound + 1] = { -p[1], p[2], 0 }
 	end
-	g.island = { -(hx - 13), g.entryY + 7, hx - 13, g.stopY - 4 }
-	-- terminals: cell column boundaries clipped to the stop straight, from +X (where buses arrive) to -X
-	g.stops = {}
-	for i = w - 1, 0, -1 do
-		local x1 = math.min(-hx + (i + 1) * C, g.stopX)
-		local x0 = math.max(-hx + i * C, -g.stopX)
-		if x1 - x0 > 1 then g.stops[#g.stops + 1] = { x1, x0 } end
-	end
+	g.island = { -(hx - 13), g.entryY + 7, hx - 13, rLast.laneY - 3.5 }
 	return g
 end
 
