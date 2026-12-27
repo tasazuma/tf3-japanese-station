@@ -1187,24 +1187,31 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 		end
 	end
 
-	-- sidewalk ends to the side edges, then along the side edges through every boarding row & cell-centre row
+	-- sidewalk ends to the side edges (1 m inset so adjacent rotaries / bus bays never share a border edge),
+	-- with short 1 m connectors out to +-hx at each boarding row and cell-centre row
 	local C = layout.FORECOURT_CELL
 	for _, sx in ipairs({ 1, -1 }) do
+		local ex = sx * (hx - 1)
 		local ys = { -hy }
 		for _, r in ipairs(g.rows) do ys[#ys + 1] = r.walkY end
 		for j = 0, h - 1 do ys[#ys + 1] = -hy + C / 2 + j * C end
 		table.sort(ys, function(a, b) return a > b end)
 		local edge, lastY = {}, nil
 		for _, y in ipairs(ys) do
-			if not lastY or math.abs(y - lastY) > 0.01 then edge[#edge + 1] = { sx * hx, y, 0 } end
+			if not lastY or math.abs(y - lastY) > 0.01 then edge[#edge + 1] = { ex, y, 0 } end
 			lastY = y
 		end
 		layout.addLane(cs, edge, LANE_WIDTH, true, transform)
+		for j = 0, h - 1 do
+			local y = -hy + C / 2 + j * C
+			layout.addLane(cs, { { ex, y, 0 }, { sx * hx, y, 0 } }, LANE_WIDTH, true, transform)
+		end
 		for _, r in ipairs(g.rows) do
 			local inner = { { sx * g.stopX, r.walkY, 0 } }
 			for _, x in ipairs(cols) do
-				if sx * x > g.stopX + 0.01 and sx * x < hx - 0.01 then inner[#inner + 1] = { x, r.walkY, 0 } end
+				if sx * x > g.stopX + 0.01 and sx * x < hx - 1.01 then inner[#inner + 1] = { x, r.walkY, 0 } end
 			end
+			inner[#inner + 1] = { ex, r.walkY, 0 }
 			inner[#inner + 1] = { sx * hx, r.walkY, 0 }
 			table.sort(inner, function(a, b) return sx * a[1] < sx * b[1] end)
 			layout.addLane(cs, inner, LANE_WIDTH, true, transform)
@@ -1356,15 +1363,19 @@ local function updateBusBay(captureParams, result, transform, tag, slotId, addMo
 		})
 	end
 
-	-- sidewalk from the stop ends to the side edges and along the side edges, as in the rotary
+	-- sidewalk from the stop ends to the side edges (1 m inset so adjacent modules never share a border edge)
 	for _, sx in ipairs({ 1, -1 }) do
-		layout.addLane(cs, { { sx * stopX, walkY, 0 }, { sx * hx, walkY, 0 } }, LANE_WIDTH, true, transform)
-		local edge = { { sx * hx, walkY, 0 } }
+		local ex = sx * (hx - 1)
+		layout.addLane(cs, { { sx * stopX, walkY, 0 }, { ex, walkY, 0 }, { sx * hx, walkY, 0 } }, LANE_WIDTH, true, transform)
+		local edge = { { ex, walkY, 0 } }
 		for j = h - 1, 0, -1 do
 			local y = -hy + C / 2 + j * C
-			if y < walkY - 0.01 then edge[#edge + 1] = { sx * hx, y, 0 } end
+			if y < walkY - 0.01 then
+				edge[#edge + 1] = { ex, y, 0 }
+				layout.addLane(cs, { { ex, y, 0 }, { sx * hx, y, 0 } }, LANE_WIDTH, true, transform)
+			end
 		end
-		edge[#edge + 1] = { sx * hx, -hy, 0 }
+		edge[#edge + 1] = { ex, -hy, 0 }
 		layout.addLane(cs, edge, LANE_WIDTH, true, transform)
 	end
 
