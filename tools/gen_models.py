@@ -973,7 +973,197 @@ end
 """
 
 
+def tex_concourse_frame(n=32):
+    """Dark anodized aluminium / steel mullion & signboard trim."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        for x in range(n):
+            c = 54 + int(6 * hash01(x, y))
+            ra.append((c, c + 3, c + 7))
+            rh.append(0.0)
+            rm.append((190, 145, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_concourse_glass(n=32):
+    """Modern blue-slate reflective architectural glass."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        grad = int(18 * (y / max(1, n - 1)))
+        for x in range(n):
+            j = int(4 * hash01(x, y))
+            ra.append((68 + grad + j, 102 + grad + j, 128 + grad + j))
+            rh.append(0.0)
+            rm.append((140, 230, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_concourse_shop_body(n=64):
+    """Warm architectural off-white / light stone facade for Ekinaka shop units."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        for x in range(n):
+            seam = (y % 16 == 0)
+            c = (206 if seam else 226) + int(6 * hash01(x, y))
+            ra.append((c, c - 4, c - 12))
+            rh.append(-0.2 if seam else 0.0)
+            rm.append((0, 75, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_concourse_shop_window(n=64):
+    """Warm-lit storefront display window (cream/amber interior glow)."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        # brighter warm light near top/middle, slightly deeper near floor
+        v = y / max(1, n - 1)
+        r = int(218 + 32 * v)
+        g = int(198 + 34 * v)
+        b = int(152 + 30 * v)
+        for x in range(n):
+            j = int(5 * hash01(x, y))
+            ra.append((min(255, r + j), min(255, g + j), min(255, b + j)))
+            rh.append(0.0)
+            rm.append((30, 220, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def _add_box_mesh(m, x0, x1, y0, y1, z0, z1):
+    """Axis-aligned closed box added to current submesh of Mesh `m`."""
+    uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    m.quad([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], uv, (0, 0, 1), (1, 0, 0))
+    m.quad([(x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0)], uv, (0, 0, -1), (1, 0, 0))
+    m.quad([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], uv, (0, -1, 0), (1, 0, 0))
+    m.quad([(x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)], uv, (0, 1, 0), (-1, 0, 0))
+    m.quad([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], uv, (1, 0, 0), (0, 1, 0))
+    m.quad([(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)], uv, (-1, 0, 0), (0, -1, 0))
+
+
+def build_concourse_wall_mesh():
+    """Unit glass curtain wall: X 0..1 (span), Y -0.12..0.12 (thickness), Z 0..1 (height)."""
+    m = Mesh()
+    # submesh 0: dark aluminium frame + waist wall + mullions + transom + top lintel
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, -0.12, 0.12, 0.0, 0.22)   # waist wall (腰壁 ~1 m)
+    _add_box_mesh(m, 0.0, 1.0, -0.12, 0.12, 0.90, 1.0)   # top lintel
+    _add_box_mesh(m, 0.0, 1.0, -0.09, 0.09, 0.66, 0.70)  # horizontal transom
+    for x0, x1 in ((0.0, 0.035), (0.485, 0.515), (0.965, 1.0)):
+        _add_box_mesh(m, x0, x1, -0.10, 0.10, 0.22, 0.90)
+    # submesh 1: reflective glass pane
+    m.submesh()
+    _add_box_mesh(m, 0.03, 0.97, -0.03, 0.03, 0.22, 0.90)
+    return m
+
+
+def build_concourse_shop_mesh():
+    """Unit Ekinaka commercial shop module: X 0..1 (span), Y 0..1 (depth), Z 0..1 (height)."""
+    m = Mesh()
+    # submesh 0: warm stone body (baseboard, upper soffit, side walls, ceiling)
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.0, 0.08)      # baseboard
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.94, 1.0)      # top cornice
+    _add_box_mesh(m, 0.0, 0.05, 0.0, 1.0, 0.08, 0.94)    # left pilaster
+    _add_box_mesh(m, 0.95, 1.0, 0.0, 1.0, 0.08, 0.94)    # right pilaster
+    _add_box_mesh(m, 0.05, 0.95, 0.08, 0.92, 0.08, 0.74) # inner core
+    # submesh 1: dark signboard band & storefront mullions
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, -0.02, 1.02, 0.74, 0.94)  # signboard fascia (看板帯)
+    for xm in (0.33, 0.67):
+        _add_box_mesh(m, xm - 0.015, xm + 0.015, 0.0, 1.0, 0.08, 0.74)
+    # submesh 2: warm-lit storefront display windows (both walkway-facing sides)
+    m.submesh()
+    _add_box_mesh(m, 0.05, 0.95, 0.02, 0.08, 0.08, 0.74)
+    _add_box_mesh(m, 0.05, 0.95, 0.92, 0.98, 0.08, 0.74)
+    return m
+
+
+def _simple_mdl(mesh_name, mats, bb_min, bb_max):
+    mat_list = ", ".join(f'"mat/{mt}.mtl"' for mt in mats)
+    cx = (bb_min[0] + bb_max[0]) / 2
+    cy = (bb_min[1] + bb_max[1]) / 2
+    cz = (bb_min[2] + bb_max[2]) / 2
+    hx = (bb_max[0] - bb_min[0]) / 2
+    hy = (bb_max[1] - bb_min[1]) / 2
+    hz = (bb_max[2] - bb_min[2]) / 2
+    return f"""-- Generated by tools/gen_models.py; do not edit by hand.
+function data()
+return {{
+		boundingInfo = {{
+			bbMax = {{ {bb_max[0]}, {bb_max[1]}, {bb_max[2]}, }},
+			bbMin = {{ {bb_min[0]}, {bb_min[1]}, {bb_min[2]}, }},
+		}},
+		collider = {{
+			params = {{
+				halfExtents = {{ {hx}, {hy}, {hz}, }},
+			}},
+			transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, {cx}, {cy}, {cz}, 1, }},
+			type = "BOX",
+		}},
+		lods = {{
+			{{
+				node = {{
+					children = {{
+						{{
+							materials = {{ {mat_list}, }},
+							mesh = "msh/{mesh_name}.msh",
+							name = "{mesh_name}",
+							transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, }},
+						}},
+					}},
+					name = "RootNode",
+					transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, }},
+				}},
+				visibleFrom = 0,
+				visibleTo = 3000,
+			}},
+		}},
+		metadata = {{ }},
+		version = 2,
+	}}
+end
+"""
+
+
+def build_concourse_assets():
+    """Generate procedural 2F concourse curtain wall & Ekinaka commercial shop models/materials."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    textures = {
+        "jpst_concourse_frame": tex_concourse_frame(),
+        "jpst_concourse_glass": tex_concourse_glass(),
+        "jpst_concourse_shop_body": tex_concourse_shop_body(),
+        "jpst_concourse_shop_window": tex_concourse_shop_window(),
+    }
+    for name, tex in textures.items():
+        write_texture_set(name, tex)
+        (OUT / f"mat/{name}.mtl").write_text(MTL % {"n": name})
+    build_concourse_wall_mesh().write(OUT / "msh/jpst_concourse_wall_lod0.msh")
+    (OUT / "jpst_concourse_wall.mdl").write_text(_simple_mdl(
+        "jpst_concourse_wall_lod0",
+        ["jpst_concourse_frame", "jpst_concourse_glass"],
+        (0, -0.12, 0), (1, 0.12, 1),
+    ))
+    build_concourse_shop_mesh().write(OUT / "msh/jpst_concourse_shop_lod0.msh")
+    (OUT / "jpst_concourse_shop.mdl").write_text(_simple_mdl(
+        "jpst_concourse_shop_lod0",
+        ["jpst_concourse_shop_body", "jpst_concourse_frame", "jpst_concourse_shop_window"],
+        (0, -0.02, 0), (1, 1.02, 1),
+    ))
+    print("written concourse assets into", OUT)
+
+
 def main():
+    import sys
+    if "--concourse-only" in sys.argv:
+        build_concourse_assets()
+        return
     OUT.mkdir(parents=True, exist_ok=True)
     textures = {"jpst_platform_floor": tex_floor(), "jpst_platform_edge": tex_edge(),
                 "jpst_platform_tactile": tex_yellow(),
@@ -987,6 +1177,7 @@ def main():
     for name, tex in textures.items():
         write_texture_set(name, tex)
         (OUT / f"mat/{name}.mtl").write_text(MTL % {"n": name})
+    build_concourse_assets()
     mt = ["jpst_platform_floor", "jpst_platform_edge", "jpst_platform_tactile"]
     if EDGE_FBX.exists():
         mt.append("jpst_platform_edge_jp")

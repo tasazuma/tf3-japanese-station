@@ -774,8 +774,7 @@ end
 
 
 CONCOURSE_SHOP_MODELS = f'''{{
-			{{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = {{ 1 / 2.112, 0, 0, 0, 0, 1 / 3, 0, 0, 0, 0, 1 / 4, 0, 0.5, 0, 0, 1 }} }},
-			{{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = {{ 0, 1 / 2.112, 0, 0, -1 / 3, 0, 0, 0, 0, 0, 1 / 4, 0, 1, 0.5, 0, 1 }} }},
+			{{ id = "{MOD}perron/jpst_concourse_shop.mdl", transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }} }},
 		}}'''
 
 
@@ -791,6 +790,7 @@ def gen_concourse():
             '''local config = {
 	roof = { height = 4.5, depthScale = 0.6 },
 	pillars = { height = 4.5, width = 0.45, step = 10 },
+	walls = { height = 4.5, clearance = 2.4, minLen = 1.5 },
 }
 ''',
         ),
@@ -814,6 +814,7 @@ def gen_concourse():
 	halfWidth = 7.5,
 	roof = {{ height = 4.5, depthScale = 0.6 }},
 	pillars = {{ height = 4.5, width = 0.45, step = 10 }},
+	walls = {{ height = 4.5, clearance = 2.4, minLen = 1.5 }},
 	shops = {{
 		models = {CONCOURSE_SHOP_MODELS},
 		depth = 3.2,

@@ -278,10 +278,12 @@ end
 -- the same cell reads layout.hasStairs and draws the floor with the openings and the lanes down to the passage.
 
 local STAIRWELL_MODEL = "jpst_station::/stations/jpst/perron/jpst_stairwell.mdl"
+local CONCOURSE_WALL_MODEL = "jpst_station::/stations/jpst/perron/jpst_concourse_wall.mdl"
 local buildConcourse
 local DEFAULT_CONCOURSE_CFG = {
 	roof = { height = 4.5, depthScale = 0.6 },
 	pillars = { height = 4.5, width = 0.45, step = 10 },
+	walls = { height = 4.5, clearance = 2.4, minLen = 1.5 },
 }
 
 local function stairsX(w)
@@ -698,6 +700,7 @@ buildConcourse = function(cfg, result, seg, tag)
 	layout.addLane(cs, pts, LANE_WIDTH, false, T)
 
 	-- ramps from both platform ends to the 2F deck (up from 1F ground, down from 3F high)
+	local gatesMode = cfg.gates or "none"
 	for _, pr in ipairs(platformRows) do
 		local c = layout.centre(L, pr.row)
 		local top = layout.levelZ(pr.cell.level) + H
@@ -712,9 +715,16 @@ buildConcourse = function(cfg, result, seg, tag)
 				layout.addLane(cs, { { xm, yEnd, top }, { c, yEnd, top }, { xp, yEnd, top } }, LANE_WIDTH, false, T)
 			end
 			layout.addLane(cs, { { c, yEnd, top }, { c, dir * hw, CZ } }, LANE_WIDTH, false, T)
-			addModelTo(cs.models, GATE_MODEL, T, transf.transl(vec3.new(c, dir * gateY, CZ)), tag)
+			if gatesMode == "platforms" then
+				addModelTo(cs.models, GATE_MODEL, T, transf.transl(vec3.new(c, dir * gateY, CZ)), tag)
+			end
 			addModelTo(cs.models, FLOOR_DECK_MODEL, T,
 				beamTransf({ c, yEnd, top }, { c, dir * hw, CZ }, RAMP_WIDTH, RAMP_DEPTH_SCALE), tag)
+		end
+	end
+	if gatesMode == "ends" then
+		for _, gx in ipairs({ deckL + 1.5, deckR - 1.5 }) do
+			addModelTo(cs.models, GATE_MODEL, T, transf.rotZTransl(math.rad(90), vec3.new(gx, 0, CZ)), tag)
 		end
 	end
 
@@ -723,6 +733,40 @@ buildConcourse = function(cfg, result, seg, tag)
 		local rh = cfg.roof.height or 4.5
 		addModelTo(cs.models, FLOOR_DECK_MODEL, T,
 			beamTransf({ deckL, 0, CZ + rh }, { deckR, 0, CZ + rh }, hw * 2, cfg.roof.depthScale or 0.6), tag)
+	end
+
+	-- skin: glass curtain walls along both long edges (skipping platform ramp openings) & end flanks
+	if cfg.walls then
+		local wl = cfg.walls
+		local wh = wl.height or (cfg.roof and cfg.roof.height) or 4.5
+		local wallParts = wl.models and skinParts(wl) or { { id = CONCOURSE_WALL_MODEL, transf = transf.identity() } }
+		local spans = concourseShopSpans(deckL + 0.2, deckR - 0.2, platformXs, wl.clearance or 2.4, wl.minLen or 1.5)
+		local bayTarget = wl.bayLen or 6.0
+		for _, part in ipairs(wallParts) do
+			for _, sp in ipairs(spans) do
+				local total = sp[2] - sp[1]
+				local nb = math.max(1, math.floor(total / bayTarget + 0.5))
+				local bl = total / nb
+				for k = 0, nb - 1 do
+					local x0 = sp[1] + k * bl
+					for _, sy in ipairs({ -1, 1 }) do
+						local yw = sy * (hw - 0.12)
+						local S = { bl, 0, 0, 0, 0, 1, 0, 0, 0, 0, wh, 0, x0, yw, CZ, 1 }
+						addModelTo(cs.models, part.id, T, mul16(S, part.transf), tag)
+					end
+				end
+			end
+			-- end flank walls at deckL and deckR, leaving the central +-2 m entrance doorway open
+			local flank = hw - 2.0
+			if flank > 0.8 then
+				for _, xEnd in ipairs({ deckL + 0.12, deckR - 0.12 }) do
+					for _, yStart in ipairs({ -hw, 2.0 }) do
+						local S = { 0, flank, 0, 0, -1, 0, 0, 0, 0, 0, wh, 0, xEnd, yStart, CZ, 1 }
+						addModelTo(cs.models, part.id, T, mul16(S, part.transf), tag)
+					end
+				end
+			end
+		end
 	end
 
 	-- skin: structural wall columns along both long edges (skipping platform ramp openings)
@@ -775,22 +819,33 @@ buildConcourse = function(cfg, result, seg, tag)
 		end
 	end
 
-	-- outer sides: into the station building, or a public exit stair to street level
+	-- outer sides: into the station building, or a compact parallel exit stair to street level
 	for _, side in ipairs({ layout.SIDE.MINUS_X, layout.SIDE.PLUS_X }) do
 		local dir = (side == layout.SIDE.MINUS_X) and -1 or 1
 		local xDeck = (dir < 0) and deckL or deckR
 		if hasBuilding[side] then
 			-- building concourse node sits 8 m outside the row edge at ground level
 			layout.addLane(cs, { { xDeck, 0, CZ }, { front[side] - dir * BUILDING_HALL_Y, 0, 0 } }, LANE_WIDTH, false, T)
-		else
+		elseif cfg.exits ~= false then
 			pier(xDeck - dir * 1.5)
-			local xFoot = xDeck + dir * EXIT_RUN
-			layout.addLane(cs, { { xDeck, 0, CZ }, { xFoot, 0, 0 } }, LANE_WIDTH, false, T)
+			local xStair = xDeck + dir * 2.5
+			local xEdge = xDeck + dir * 4.5
+			-- landing out to the side stair, then descend parallel to the tracks (y = 0..16, stays within +-20)
+			layout.addLane(cs, { { xDeck, 0, CZ }, { xStair, 0, CZ }, { xStair, EXIT_RUN, 0 }, { xEdge, EXIT_RUN, 0 } },
+				LANE_WIDTH, false, T)
 			addModelTo(cs.models, FLOOR_DECK_MODEL, T,
-				beamTransf({ xDeck, 0, CZ }, { xFoot, 0, 0 }, RAMP_WIDTH, RAMP_DEPTH_SCALE), tag)
-			layout.addLane(cs, { { xFoot, -8, 0 }, { xFoot, 0, 0 }, { xFoot, 8, 0 } }, LANE_WIDTH, true, T)
-			local x0, x1 = math.min(xFoot, xFoot - dir * 4), math.max(xFoot, xFoot - dir * 4)
-			addBox(cs, T, x0, -8, x1, 8, nil, "EQUAL", layout.GROUND_MODES_PLATFORM)
+				beamTransf({ xDeck, 0, CZ }, { xDeck + dir * 4.0, 0, CZ }, RAMP_WIDTH + 1, RAMP_DEPTH_SCALE), tag)
+			addModelTo(cs.models, FLOOR_DECK_MODEL, T,
+				beamTransf({ xStair, 0, CZ }, { xStair, EXIT_RUN, 0 }, RAMP_WIDTH, RAMP_DEPTH_SCALE), tag)
+			if cfg.roof then
+				local ch = 3.4
+				addModelTo(cs.models, FLOOR_DECK_MODEL, T,
+					beamTransf({ xStair, 0, CZ + ch }, { xStair, EXIT_RUN, ch }, RAMP_WIDTH + 0.6, 0.35), tag)
+			end
+			layout.addLane(cs, { { xEdge, EXIT_RUN - 3, 0 }, { xEdge, EXIT_RUN, 0 }, { xEdge, EXIT_RUN + 3, 0 } },
+				LANE_WIDTH, true, T)
+			local x0, x1 = math.min(xDeck, xEdge), math.max(xDeck, xEdge)
+			addBox(cs, T, x0, EXIT_RUN - 3, x1, EXIT_RUN + 3, nil, "EQUAL", layout.GROUND_MODES_PLATFORM)
 		end
 	end
 end

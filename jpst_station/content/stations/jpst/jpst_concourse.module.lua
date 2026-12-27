@@ -4,6 +4,7 @@ local transf = require "::/scripts/mat4.tl"
 local config = {
 	roof = { height = 4.5, depthScale = 0.6 },
 	pillars = { height = 4.5, width = 0.45, step = 10 },
+	walls = { height = 4.5, clearance = 2.4, minLen = 1.5 },
 }
 
 function data()
