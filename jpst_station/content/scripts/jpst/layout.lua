@@ -730,30 +730,63 @@ function layout.rotaryGeometry(w, h, entrySide)
 	local rLast = g.rows[#g.rows]
 	g.kerbY, g.stopY, g.walkY, g.stops = r1.kerbY, r1.stopY, r1.walkY, r1.stops
 
-	local exIn, exOut = g.entryX + 2.5, g.entryX - 2.5
-	local midY = (g.entryY + 4 + rLast.laneY) / 2
 	if #g.rows >= 2 then g.distX = hx - 6 end
 	local endX = (#g.rows == 1) and g.stopX or g.distX
 	local sideX = hx - 6
+	local botY = -hy + 7
+	local midY = (botY + rLast.laneY) / 2
 
-	if g.entryX < 0 then
-		-- Left-stem P-shape: inbound sweeps right under the island, outbound drops straight down the left stem
-		g.inbound = { { exIn, g.entryY, 0 }, { exIn + 8, g.entryY + 4, 0 }, { hx - 9, g.entryY + 4, 0 }, { sideX, midY, 0 }, { endX, rLast.laneY, 0 } }
-		g.outbound = { { -endX, rLast.laneY, 0 }, { -sideX, midY, 0 }, { exOut, g.entryY + 4, 0 }, { exOut, g.entryY, 0 } }
-	elseif g.entryX > 0 then
-		-- Right-stem P-shape (q-shape): inbound climbs straight up the right stem, outbound sweeps right under the island
-		g.inbound = { { exIn, g.entryY, 0 }, { exIn, g.entryY + 4, 0 }, { sideX, midY, 0 }, { endX, rLast.laneY, 0 } }
-		g.outbound = { { -endX, rLast.laneY, 0 }, { -sideX, midY, 0 }, { -(hx - 9), g.entryY + 4, 0 }, { exOut - 8, g.entryY + 4, 0 }, { exOut, g.entryY, 0 } }
+	if entrySide == "left" and w >= 2 then
+		-- Left-side horizontal P-shape: street stub sticks out -X parallel to the station
+		-- Upper lane (-X) exits straight from the boarding row; lower lane (+X) loops under the island
+		g.entryAxis = "x"
+		g.entryDir = -1
+		g.sideStubY = rLast.laneY - 2.5
+		g.sideStubInX = -hx + R.ENTRY
+		g.inbound = {
+			{ g.sideStubInX, g.sideStubY - 2.5, 0 },
+			{ -hx + 16, botY, 0 },
+			{ hx - 14, botY, 0 },
+			{ sideX, midY, 0 },
+			{ endX, rLast.laneY, 0 },
+		}
+		g.outbound = { { -endX, rLast.laneY, 0 }, { g.sideStubInX, g.sideStubY + 2.5, 0 } }
+		g.inStartDir, g.inEndDir = { 1, 0, 0 }, (#g.rows == 1) and { -1, 0, 0 } or { 0, 1, 0 }
+		g.outStartDir, g.outEndDir = { -1, 0, 0 }, { -1, 0, 0 }
+		g.island = { -(hx - 17), botY + 3.5, hx - 17, g.sideStubY - 5.5 }
+	elseif entrySide == "right" and w >= 2 then
+		-- Right-side horizontal P-shape: street stub sticks out +X parallel to the station
+		-- Upper lane (-X) enters straight into the boarding row; lower lane (+X) loops under the island
+		g.entryAxis = "x"
+		g.entryDir = 1
+		g.sideStubY = rLast.laneY - 2.5
+		g.sideStubInX = hx - R.ENTRY
+		g.inbound = { { g.sideStubInX, g.sideStubY + 2.5, 0 }, { endX, rLast.laneY, 0 } }
+		g.outbound = {
+			{ -endX, rLast.laneY, 0 },
+			{ -sideX, midY, 0 },
+			{ -(hx - 14), botY, 0 },
+			{ hx - 16, botY, 0 },
+			{ g.sideStubInX, g.sideStubY - 2.5, 0 },
+		}
+		g.inStartDir, g.inEndDir = { -1, 0, 0 }, { -1, 0, 0 }
+		g.outStartDir, g.outEndDir = (#g.rows == 1) and { -1, 0, 0 } or { 0, -1, 0 }, { 1, 0, 0 }
+		g.island = { -(hx - 17), botY + 3.5, hx - 17, g.sideStubY - 5.5 }
 	else
-		-- Center T-shape (default)
-		g.inbound = { { 2.5, g.entryY, 0 }, { hx - 9, g.entryY + 4, 0 }, { sideX, midY, 0 }, { endX, rLast.laneY, 0 } }
+		-- Center T-shape (bottom -Y street stub)
+		g.entryAxis = "y"
+		g.entryDir = -1
+		local cMidY = (g.entryY + 4 + rLast.laneY) / 2
+		g.inbound = { { 2.5, g.entryY, 0 }, { hx - 9, g.entryY + 4, 0 }, { sideX, cMidY, 0 }, { endX, rLast.laneY, 0 } }
 		g.outbound = {}
 		for i = #g.inbound, 1, -1 do
 			local p = g.inbound[i]
 			g.outbound[#g.outbound + 1] = { -p[1], p[2], 0 }
 		end
+		g.inStartDir, g.inEndDir = { 0, 1, 0 }, (#g.rows == 1) and { -1, 0, 0 } or { 0, 1, 0 }
+		g.outStartDir, g.outEndDir = (#g.rows == 1) and { -1, 0, 0 } or { 0, -1, 0 }, { 0, -1, 0 }
+		g.island = { -(hx - 13), g.entryY + 7, hx - 13, rLast.laneY - 3.5 }
 	end
-	g.island = { -(hx - 13), g.entryY + 7, hx - 13, rLast.laneY - 3.5 }
 	return g
 end
 

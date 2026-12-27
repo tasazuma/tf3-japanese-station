@@ -1160,23 +1160,39 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 	local align = cfg.terrain or "EQUAL"
 	local sidewalk = cfg.sidewalkGround or ROTARY_SIDEWALK
 
-	-- Extend street stub 12 m outside -hy (20 m total) when no forecourt module sits behind row d + h
-	local hasBehind = false
-	if f.d + h < layout.FORECOURT_ROWS then
-		local rowBehind = L.forecourtAt[f.side][f.d + h]
-		if rowBehind then
-			for s = f.seg, f.seg + w - 1 do
-				if rowBehind[s] then hasBehind = true break end
+	-- Extend street stub 12 m outside the module edge (20 m total) when no forecourt module blocks that side
+	local stubExt = layout.ROTARY.STUB_EXT
+	if g.entryAxis == "x" then
+		local plus = f.side == layout.SIDE.PLUS_X
+		local adjSeg = ((g.entryDir > 0) == plus) and (f.seg + w) or (f.seg - 1)
+		for dd = f.d, f.d + h - 1 do
+			if L.forecourtAt[f.side][dd] and L.forecourtAt[f.side][dd][adjSeg] then
+				stubExt = 0
+				break
+			end
+		end
+	else
+		if f.d + h < layout.FORECOURT_ROWS then
+			local rowBehind = L.forecourtAt[f.side][f.d + h]
+			if rowBehind then
+				for s = f.seg, f.seg + w - 1 do
+					if rowBehind[s] then stubExt = 0 break end
+				end
 			end
 		end
 	end
-	local stubExt = hasBehind and 0 or layout.ROTARY.STUB_EXT
 	local stubY = -hy - stubExt
+	local stubOutX = (g.entryAxis == "x") and (g.entryDir * (hx + stubExt)) or 0
 
 	addBox(cs, transform, -hx, -hy, hx, g.kerbY, 4, align, cfg.ground or ROTARY_GROUND, 2)
 	addBox(cs, transform, -hx, g.kerbY, hx, hy, 4, align, sidewalk, 2)
 	if stubExt > 0 then
-		addBox(cs, transform, g.entryX - 6, stubY, g.entryX + 6, -hy, 4, align, nil, 2)
+		if g.entryAxis == "x" then
+			addBox(cs, transform, math.min(stubOutX, g.entryDir * hx), g.sideStubY - 6,
+				math.max(stubOutX, g.entryDir * hx), g.sideStubY + 6, 4, align, nil, 2)
+		else
+			addBox(cs, transform, g.entryX - 6, stubY, g.entryX + 6, -hy, 4, align, nil, 2)
+		end
 	end
 	for _, r in ipairs(g.rows) do
 		if r.isIsland then
@@ -1192,9 +1208,17 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 	if cfg.surfaces ~= false then
 		addRotaryRect(cs, transform, ROTARY_ASPHALT_MODEL, -hx, -hy, hx, g.kerbY, tag)
 		addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, -hx, g.kerbY, hx, hy, tag)
-		-- raised perimeter sidewalks along the left/right edges
-		addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, -hx, -hy, -hx + 2.0, g.kerbY, tag)
-		addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, hx - 2.0, -hy, hx, g.kerbY, tag)
+		-- raised perimeter sidewalks along the left/right edges (leaving an opening where a side street stub exits)
+		local function addSideWalkway(x0, x1, hasStub)
+			if hasStub then
+				addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, x0, -hy, x1, g.sideStubY - 5.5, tag)
+				addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, x0, g.sideStubY + 5.5, x1, g.kerbY, tag)
+			else
+				addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, x0, -hy, x1, g.kerbY, tag)
+			end
+		end
+		addSideWalkway(-hx, -hx + 2.0, g.entryAxis == "x" and g.entryDir < 0)
+		addSideWalkway(hx - 2.0, hx, g.entryAxis == "x" and g.entryDir > 0)
 		for _, r in ipairs(g.rows) do
 			if r.isIsland then
 				addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, -g.stopX, r.kerbY, g.stopX, r.topY, tag)
@@ -1203,9 +1227,13 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 		if is[3] > is[1] and is[4] > is[2] then
 			addRotaryRect(cs, transform, ROTARY_PLANTER_MODEL, is[1], is[2], is[3], is[4], tag)
 		end
-		-- outer road edge lines
-		addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, -hx + 2.3, -hy + 0.4, -hx + 2.5, g.kerbY - 0.3, tag)
-		addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, hx - 2.5, -hy + 0.4, hx - 2.3, g.kerbY - 0.3, tag)
+		-- outer road edge lines (skipping side stub opening)
+		if not (g.entryAxis == "x" and g.entryDir < 0) then
+			addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, -hx + 2.3, -hy + 0.4, -hx + 2.5, g.kerbY - 0.3, tag)
+		end
+		if not (g.entryAxis == "x" and g.entryDir > 0) then
+			addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, hx - 2.5, -hy + 0.4, hx - 2.3, g.kerbY - 0.3, tag)
+		end
 		-- bus stop bay boxes & dashed bypass-lane dividers
 		for _, r in ipairs(g.rows) do
 			for _, st in ipairs(r.stops) do
@@ -1238,8 +1266,19 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 			end
 		end
 		-- exit stop line (停止線) & entry/exit centre divider
-		addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.entryX - 4.4, g.entryY + 0.4, g.entryX - 0.4, g.entryY + 0.85, tag)
-		addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.entryX - 0.12, g.entryY - 0.5, g.entryX + 0.12, g.entryY + 2.5, tag)
+		if g.entryAxis == "x" then
+			local sy = g.sideStubY
+			if g.entryDir < 0 then
+				addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.sideStubInX + 0.4, sy + 0.4, g.sideStubInX + 0.85, sy + 4.4, tag)
+				addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.sideStubInX - 0.5, sy - 0.12, g.sideStubInX + 2.5, sy + 0.12, tag)
+			else
+				addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.sideStubInX - 0.85, sy - 4.4, g.sideStubInX - 0.4, sy - 0.4, tag)
+				addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.sideStubInX - 2.5, sy - 0.12, g.sideStubInX + 0.5, sy + 0.12, tag)
+			end
+		else
+			addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.entryX - 4.4, g.entryY + 0.4, g.entryX - 0.4, g.entryY + 0.85, tag)
+			addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.entryX - 0.12, g.entryY - 0.5, g.entryX + 0.12, g.entryY + 2.5, tag)
+		end
 	end
 
 	for _, r in ipairs(g.rows) do
@@ -1256,27 +1295,35 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 		addModelTo(cs.models, id, transform, transf.mul(transf.transl(vec3.new(0, 0, 0.35)), t), tag)
 	end
 
-	-- street stub: outer node snaps to a road; its two driving lanes meet the loop at x = g.entryX +-2.5
+	-- street stub: outer node snaps to a road; its two driving lanes meet the loop
 	J.streets = J.streets or {}
-	local tng = ldir(transform, 0, g.entryY - stubY, 0)
-	table.insert(J.streets, {
-		type = "STREET",
-		params = {
-			type = cfg.streetTemplate or "::/infrastructure/street/constructions/entrance_new.street_template",
-			tramTrackType = "NO",
-		},
-		edges = { { lpt(transform, g.entryX, stubY, 0), tng }, { lpt(transform, g.entryX, g.entryY, 0), tng } },
-		snapNodes = { 0 },
-	})
-
-	-- bus loop (CCW for right-hand traffic: enter +2.5, stops heading -X, leave -2.5)
-	if #g.rows == 1 then
-		layout.addCurveLane(cs, g.inbound, BUS_LANE_WIDTH, BUS_MODES, { 0, 1, 0 }, { -1, 0, 0 }, transform)
-		layout.addCurveLane(cs, g.outbound, BUS_LANE_WIDTH, BUS_MODES, { -1, 0, 0 }, { 0, -1, 0 }, transform)
+	local streetParams = {
+		type = cfg.streetTemplate or "::/infrastructure/street/constructions/entrance_new.street_template",
+		tramTrackType = "NO",
+	}
+	if g.entryAxis == "x" then
+		local tng = ldir(transform, g.sideStubInX - stubOutX, 0, 0)
+		table.insert(J.streets, {
+			type = "STREET",
+			params = streetParams,
+			edges = { { lpt(transform, stubOutX, g.sideStubY, 0), tng }, { lpt(transform, g.sideStubInX, g.sideStubY, 0), tng } },
+			snapNodes = { 0 },
+		})
 	else
+		local tng = ldir(transform, 0, g.entryY - stubY, 0)
+		table.insert(J.streets, {
+			type = "STREET",
+			params = streetParams,
+			edges = { { lpt(transform, g.entryX, stubY, 0), tng }, { lpt(transform, g.entryX, g.entryY, 0), tng } },
+			snapNodes = { 0 },
+		})
+	end
+
+	-- bus loop (CCW for right-hand traffic)
+	layout.addCurveLane(cs, g.inbound, BUS_LANE_WIDTH, BUS_MODES, g.inStartDir, g.inEndDir, transform)
+	layout.addCurveLane(cs, g.outbound, BUS_LANE_WIDTH, BUS_MODES, g.outStartDir, g.outEndDir, transform)
+	if #g.rows >= 2 then
 		local rLast = g.rows[#g.rows]
-		layout.addCurveLane(cs, g.inbound, BUS_LANE_WIDTH, BUS_MODES, { 0, 1, 0 }, { 0, 1, 0 }, transform)
-		layout.addCurveLane(cs, g.outbound, BUS_LANE_WIDTH, BUS_MODES, { 0, -1, 0 }, { 0, -1, 0 }, transform)
 		for idx, r in ipairs(g.rows) do
 			if idx == #g.rows then
 				layout.addCurveLane(cs, { { g.distX, r.laneY, 0 }, { g.stopX, r.laneY, 0 } },
