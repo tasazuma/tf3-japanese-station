@@ -1454,6 +1454,149 @@ def build_viaduct_assets():
     print("written viaduct assets into", OUT)
 
 
+def tex_bldg_alc(n=64):
+    """Crisp off-white / silver-white Japanese ALC architectural facade panels."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        rseam = (y % 16 == 0)
+        for x in range(n):
+            cseam = (x % 32 == 0)
+            if rseam or cseam:
+                ra.append((188, 192, 196))
+                rh.append(-0.25)
+                rm.append((20, 70, 255))
+            else:
+                j = int(4 * hash01(x // 16, y // 16)) + int(2 * hash01(x, y))
+                ra.append((224 + j, 226 + j, 229 + j))
+                rh.append(0.0)
+                rm.append((25, 85, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_bldg_band(n=32):
+    """Medium-cool-grey metallic spandrel band for horizontal station building stripes."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        for x in range(n):
+            j = int(4 * hash01(x, y))
+            ra.append((136 + j, 140 + j, 147 + j))
+            rh.append(0.0)
+            rm.append((110, 120, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_bldg_jr_green(n=16):
+    """JR-style emerald green station building signage accent."""
+    alb = [[(26, 138, 76)] * n for _ in range(n)]
+    hm = [[0.0] * n for _ in range(n)]
+    mga = [[(30, 160, 255)] * n for _ in range(n)]
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def build_modern_building_mesh(is_main=True):
+    """Modern Japanese JR station building block (CIAL Tsurumi / LUSCA Atami style):
+    X -20..+20 (40 m segment), Y -20..0 (street at -20, tracks at 0), Z 0..24."""
+    m = Mesh()
+    # submesh 0: off-white ALC horizontal cladding bands, 6F vertical louvre fins, parapet & canopy rim
+    m.submesh()
+    for f in range(4):  # 2F..5F (Z = 4.5..17.7, 3.3 m/floor)
+        z0 = 4.5 + f * 3.3
+        _add_box_mesh(m, -20.0, 20.0, -20.0, 0.0, z0 + 0.55, z0 + 3.30)
+    # 6F top penthouse vertical louvre fins along street facade (every 1.25 m) & end returns
+    for i in range(33):
+        xf = -19.95 + i * (39.9 / 32.0)
+        _add_box_mesh(m, xf - 0.10, xf + 0.10, -20.06, -19.55, 17.7, 21.5)
+    for xend in (-19.95, 19.95):
+        _add_box_mesh(m, xend - 0.12, xend + 0.12, -20.06, 0.0, 17.7, 21.5)
+    # roof parapet & projecting street-side entrance canopy fascia
+    _add_box_mesh(m, -20.0, 20.0, -20.06, 0.04, 21.5, 22.35)
+    _add_box_mesh(m, -20.0, 20.0, -23.5, -19.8, 4.15, 4.50)
+
+    # submesh 1: recessed medium-grey horizontal spandrel bands & rooftop mechanical penthouse
+    m.submesh()
+    for f in range(4):
+        z0 = 4.5 + f * 3.3
+        _add_box_mesh(m, -20.0, 20.0, -19.80, 0.0, z0, z0 + 0.55)
+    # 6F opaque core behind glass & rooftop HVAC penthouse
+    _add_box_mesh(m, -19.6, 19.6, -19.1, -0.9, 17.7, 21.5)
+    _add_box_mesh(m, -11.0, 11.0, -14.5, -4.5, 22.35, 24.1)
+
+    # submesh 2: matte dark charcoal 1F structural piers, mullions, canopy deck/posts & sign backing
+    m.submesh()
+    _add_box_mesh(m, -19.9, 19.9, -18.2, -0.8, 0.0, 4.5)  # 1F interior core
+    for xp in (-19.6, -12.0, -4.0, 4.0, 12.0, 19.6):
+        pw = 0.45 if abs(xp) < 19 else 0.40
+        _add_box_mesh(m, xp - pw, xp + pw, -20.0, -18.6, 0.0, 4.5)
+    _add_box_mesh(m, -20.0, 20.0, -23.4, -19.8, 3.95, 4.15)  # canopy underside
+    for xp in (-12.0, -4.0, 4.0, 12.0):
+        _add_box_mesh(m, xp - 0.14, xp + 0.14, -22.9, -22.62, 0.0, 3.95)  # canopy support columns
+    # 1F horizontal transom & vertical window mullions
+    _add_box_mesh(m, -19.6, 19.6, -18.92, -18.75, 3.15, 3.30)
+    for xm in (-16.0, -8.0, -1.5, 1.5, 8.0, 16.0):
+        _add_box_mesh(m, xm - 0.08, xm + 0.08, -18.92, -18.75, 0.15, 4.35)
+    if is_main:
+        # sleek architectural sign panel & atrium window frame on street facade
+        _add_box_mesh(m, -12.5, -5.5, -20.22, -20.0, 14.7, 16.9)
+        _add_box_mesh(m, 11.0, 16.2, -20.12, -19.95, 4.5, 17.7)
+
+    # submesh 3: warm-lit 1F commercial storefronts & main entrance glass (street & track sides)
+    m.submesh()
+    for xa, xb in ((-19.2, -12.45), (-11.55, -4.45), (-3.55, 3.55), (4.45, 11.55), (12.45, 19.2)):
+        _add_box_mesh(m, xa, xb, -18.85, -18.2, 0.2, 4.25)
+    _add_box_mesh(m, -16.0, 16.0, -0.8, -0.2, 0.2, 4.0)  # track-side hall glazing
+
+    # submesh 4: cool reflective architectural curtain-wall glass (6F penthouse, 2F concourse & atrium)
+    m.submesh()
+    _add_box_mesh(m, -19.8, 19.8, -19.65, -19.1, 17.7, 21.5)  # 6F street curtain wall
+    _add_box_mesh(m, -19.8, 19.8, -0.9, -0.35, 17.7, 21.5)    # 6F track curtain wall
+    _add_box_mesh(m, -14.0, 14.0, -0.25, 0.02, 9.0, 12.2)     # 2F track-side concourse glazing
+    if is_main:
+        # vertical glass stairwell/atrium accent bay (CIAL Tsurumi right side)
+        _add_box_mesh(m, 11.2, 16.0, -20.16, -19.75, 4.7, 17.5)
+
+    # submesh 5: JR-style emerald green station signage accent
+    m.submesh()
+    if is_main:
+        _add_box_mesh(m, -5.5, 5.5, -23.58, -23.46, 4.18, 4.46)  # entrance canopy station sign bar
+        _add_box_mesh(m, 1.5, 6.0, -20.24, -20.0, 15.1, 16.3)    # upper facade JR-green station emblem bar
+    else:
+        _add_box_mesh(m, -20.0, 20.0, -23.54, -23.48, 4.28, 4.38)  # subtle continuous canopy trim
+
+    # submesh 6: dark roof deck & 1F base plinth
+    m.submesh()
+    _add_box_mesh(m, -19.8, 19.8, -19.8, -0.2, 21.5, 21.95)
+    _add_box_mesh(m, -20.0, 20.0, -19.0, 0.0, 0.0, 0.20)
+    return m
+
+
+def build_modern_building_assets():
+    """Generate procedural Japanese modern JR station building models/materials (CIAL / LUSCA style)."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    textures = {
+        "jpst_bldg_alc": tex_bldg_alc(),
+        "jpst_bldg_band": tex_bldg_band(),
+        "jpst_bldg_jr_green": tex_bldg_jr_green(),
+    }
+    for name, tex in textures.items():
+        write_texture_set(name, tex)
+        (OUT / f"mat/{name}.mtl").write_text(MTL % {"n": name})
+    mats = [
+        "jpst_bldg_alc", "jpst_bldg_band", "jpst_concourse_frame",
+        "jpst_concourse_shop_window", "jpst_concourse_glass", "jpst_bldg_jr_green",
+        "jpst_viaduct_concrete_dark",
+    ]
+    for name, is_main in (("jpst_bldg_modern_main", True), ("jpst_bldg_modern_wing", False)):
+        build_modern_building_mesh(is_main).write(OUT / f"msh/{name}_lod0.msh")
+        (OUT / f"{name}.mdl").write_text(_simple_mdl(
+            f"{name}_lod0", mats, (-20.0, -23.6, 0.0), (20.0, 0.1, 24.1),
+        ))
+    print("written modern building assets into", OUT)
+
+
 def main():
     import sys
     if "--concourse-only" in sys.argv:
@@ -1461,6 +1604,9 @@ def main():
         return
     if "--viaduct-only" in sys.argv:
         build_viaduct_assets()
+        return
+    if "--building-only" in sys.argv:
+        build_modern_building_assets()
         return
     OUT.mkdir(parents=True, exist_ok=True)
     textures = {"jpst_platform_floor": tex_floor(), "jpst_platform_edge": tex_edge(),
