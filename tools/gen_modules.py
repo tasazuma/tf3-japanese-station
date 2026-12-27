@@ -894,7 +894,26 @@ UNDER_SHOPS = f'''{{
 				models = {{
 					{{ id = "{MOD}perron/jpst_under_shop.mdl", transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }} }},
 				}},
-				depth = 2.5, height = 3.5,
+				height = 4.8, fullWidth = true, inset = 0.65, arcadeWidth = 4.6, arcadeMinWidth = 14,
+				ranges = {{ {{ -20.0, -15.55 }}, {{ -14.45, -5.55 }}, {{ 5.55, 14.45 }}, {{ 15.55, 20.0 }} }},
+			}}'''
+# Hibiya OKUROJI / Tokyo-Yurakucho red-brick arch viaduct skin
+UNDER_BRICK_COLUMNS = f'''{{
+				models = {{
+					{{ id = "{MOD}perron/jpst_viaduct_brick_pier.mdl", transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }} }},
+				}},
+				ys = {{ -15, -5, 5, 15 }}, minGap = 6,
+			}}'''
+UNDER_BRICK_BEAMS = f'''{{
+				models = {{
+					{{ id = "{MOD}perron/jpst_viaduct_brick_beam.mdl", transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }} }},
+				}},
+			}}'''
+UNDER_BRICK_SHOPS = f'''{{
+				models = {{
+					{{ id = "{MOD}perron/jpst_under_shop_brick.mdl", transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }} }},
+				}},
+				height = 5.6, fullWidth = true, inset = 0.15, arcadeWidth = 4.6, arcadeMinWidth = 14,
 				ranges = {{ {{ -20.0, -15.55 }}, {{ -14.45, -5.55 }}, {{ 5.55, 14.45 }}, {{ 15.55, 20.0 }} }},
 			}}'''
 UNDER_SKINS = {
@@ -910,7 +929,6 @@ UNDER_SKINS = {
         ],
         price=80000,
     ),
-    "closed": dict(columns=UNDER_COLUMNS, beams=UNDER_BEAMS, exitModels=[], exits=False, price=40000, order=23),
     "shops": dict(
         columns=UNDER_COLUMNS,
         beams=UNDER_BEAMS,
@@ -921,6 +939,17 @@ UNDER_SKINS = {
         ],
         price=120000,
     ),
+    "brick": dict(
+        columns=UNDER_BRICK_COLUMNS,
+        beams=UNDER_BRICK_BEAMS,
+        shops=UNDER_BRICK_SHOPS,
+        order=23,
+        exitModels=[
+            (TICKETS, 3.5, 2.5, -90), (TICKETS, 3.5, 3.6, -90), (TICKETS, -3.5, 2.5, 90), (TICKETS, -3.5, 3.6, 90),
+        ],
+        price=140000,
+    ),
+    "closed": dict(columns=UNDER_COLUMNS, beams=UNDER_BEAMS, exitModels=[], exits=False, price=40000, order=24),
 }
 
 

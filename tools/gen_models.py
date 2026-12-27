@@ -1190,7 +1190,48 @@ def tex_viaduct_concrete_dark(n=32):
 
 
 def tex_under_shop_wall(n=64):
-    """Warm Japanese under-viaduct tile/brick facade (beige-terracotta courses)."""
+    """Modern dark charcoal architectural metal cladding (horizontal panel seams)."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        seam = (y % 8 == 0)
+        for x in range(n):
+            if seam:
+                ra.append((34, 36, 40))
+                rh.append(-0.35)
+                rm.append((120, 95, 255))
+            else:
+                j = int(5 * hash01(x // 4, y // 8)) + int(3 * hash01(x, y))
+                ra.append((54 + j, 56 + j, 62 + j))
+                rh.append(0.0)
+                rm.append((95, 115, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_under_shop_wood(n=64):
+    """Warm vertical cedar/timber paneling for Japanese under-viaduct shopfronts."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        for x in range(n):
+            seam = (x % 8 == 0)
+            plank = x // 8
+            grain = int(6 * hash01(x, y // 4))
+            var = int(14 * hash01(plank, 3))
+            if seam:
+                ra.append((78, 52, 32))
+                rh.append(-0.3)
+            else:
+                ra.append((136 + var + grain, 92 + var // 2 + grain // 2, 54 + var // 3))
+                rh.append(0.0)
+            rm.append((0, 72, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_viaduct_brick(n=64):
+    """Weathered Tokyo/Yurakucho red-brown running-bond brick masonry."""
     alb, hm, mga = [], [], []
     for y in range(n):
         ra, rh, rm = [], [], []
@@ -1199,13 +1240,20 @@ def tex_under_shop_wall(n=64):
         for x in range(n):
             col_seam = ((x + off) % 16 == 0)
             if row_seam or col_seam:
-                ra.append((150, 140, 128))
-                rh.append(-0.3)
+                ra.append((118, 108, 98))
+                rh.append(-0.35)
+                rm.append((0, 45, 255))
             else:
-                j = int(8 * hash01((x + off) // 16, y // 8)) + int(4 * hash01(x, y))
-                ra.append((186 + j, 168 + j, 146 + j))
+                bi = (x + off) // 16
+                bj = y // 8
+                v = int(22 * hash01(bi, bj)) - 11
+                g = int(6 * hash01(x, y))
+                r = max(85, min(175, 138 + v + g))
+                gr = max(48, min(115, 76 + v // 2 + g // 2))
+                b = max(38, min(95, 58 + v // 3))
+                ra.append((r, gr, b))
                 rh.append(0.0)
-            rm.append((0, 70, 255))
+                rm.append((0, 52, 255))
         alb.append(ra); hm.append(rh); mga.append(rm)
     return alb, normal_from_height(hm, 1.0), mga
 
@@ -1227,7 +1275,7 @@ def build_viaduct_column_mesh():
 
 
 def build_viaduct_beam_mesh():
-    """Japanese RC transverse viaduct beam: X 0..1 (stretched across block), Y -0.5..0.5, Z -1..0."""
+    """Japanese RC transverse/longitudinal viaduct beam: X 0..1, Y -0.48..0.48, Z -1..0."""
     m = Mesh()
     # submesh 0: main RC beam
     m.submesh()
@@ -1239,40 +1287,127 @@ def build_viaduct_beam_mesh():
 
 
 def build_under_shop_mesh():
-    """Unit Japanese under-viaduct shop facade: X 0..1 (depth), Y 0..1 (length), Z 0..1 (height)."""
+    """Modern Japanese under-viaduct shop (Nakameguro / Mikan Shimokita style): X 0..1, Y 0..1, Z 0..1."""
     m = Mesh()
-    # submesh 0: warm tile/brick facade (plinth, pilasters, middle shop divider, inner core)
+    # submesh 0: dark charcoal architectural cladding (upper fascia, end walls, center pier, core)
     m.submesh()
-    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.0, 0.10)         # plinth
-    _add_box_mesh(m, 0.0, 1.0, 0.0, 0.05, 0.10, 0.92)       # left pilaster
-    _add_box_mesh(m, 0.0, 1.0, 0.475, 0.525, 0.10, 0.92)    # center divider (2 shops per unit)
-    _add_box_mesh(m, 0.0, 1.0, 0.95, 1.0, 0.10, 0.92)       # right pilaster
-    _add_box_mesh(m, 0.08, 0.92, 0.05, 0.95, 0.10, 0.72)    # inner core
-    # submesh 1: dark signboard fascia, projecting awning eave (庇), and storefront mullions
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.72, 0.95)        # upper fascia band
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 0.03, 0.05, 0.72)       # left end wall
+    _add_box_mesh(m, 0.0, 1.0, 0.485, 0.515, 0.05, 0.72)    # center divider
+    _add_box_mesh(m, 0.0, 1.0, 0.97, 1.0, 0.05, 0.72)       # right end wall
+    _add_box_mesh(m, 0.06, 0.94, 0.03, 0.97, 0.05, 0.72)    # opaque interior core
+    # submesh 1: warm vertical cedar wood paneling flanking the storefronts (both faces)
     m.submesh()
-    _add_box_mesh(m, -0.02, 1.02, 0.0, 1.0, 0.74, 0.92)     # signboard band
-    _add_box_mesh(m, -0.14, 1.14, 0.0, 1.0, 0.69, 0.75)     # projecting awning / eave
-    for ym in (0.26, 0.74):
-        _add_box_mesh(m, 0.0, 1.0, ym - 0.012, ym + 0.012, 0.10, 0.69)
-    # submesh 2: warm-lit storefront display windows (both X=0 and X=1 faces)
+    for y0, y1 in ((0.03, 0.14), (0.44, 0.56), (0.86, 0.97)):
+        _add_box_mesh(m, -0.005, 0.06, y0, y1, 0.05, 0.70)
+        _add_box_mesh(m, 0.94, 1.005, y0, y1, 0.05, 0.70)
+    # submesh 2: matte black steel kickplate, awning eave, storefront mullions & transom
     m.submesh()
-    _add_box_mesh(m, 0.02, 0.08, 0.05, 0.475, 0.10, 0.69)
-    _add_box_mesh(m, 0.02, 0.08, 0.525, 0.95, 0.10, 0.69)
-    _add_box_mesh(m, 0.92, 0.98, 0.05, 0.475, 0.10, 0.69)
-    _add_box_mesh(m, 0.92, 0.98, 0.525, 0.95, 0.10, 0.69)
-    # submesh 3: concrete roof cap
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.0, 0.05)         # base kickplate
+    _add_box_mesh(m, -0.05, 1.05, 0.0, 1.0, 0.69, 0.73)     # projecting dark steel eave
+    _add_box_mesh(m, -0.01, 1.01, 0.14, 0.44, 0.54, 0.56)   # left transom
+    _add_box_mesh(m, -0.01, 1.01, 0.56, 0.86, 0.54, 0.56)   # right transom
+    for ym in (0.14, 0.24, 0.34, 0.44, 0.56, 0.66, 0.76, 0.86):
+        _add_box_mesh(m, -0.01, 1.01, ym - 0.008, ym + 0.008, 0.05, 0.69)
+    # submesh 3: warm-lit tall storefront display windows (both X=0 and X=1 faces)
     m.submesh()
-    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.92, 1.0)
+    for y0, y1 in ((0.14, 0.44), (0.56, 0.86)):
+        _add_box_mesh(m, 0.01, 0.06, y0, y1, 0.05, 0.69)
+        _add_box_mesh(m, 0.94, 0.99, y0, y1, 0.05, 0.69)
+    # submesh 4: dark concrete roof cap
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.95, 1.0)
+    return m
+
+
+def build_brick_pier_mesh():
+    """Classic Tokyo/Yurakucho red-brick viaduct pier centred at (0,0), Z 0..7.6."""
+    m = Mesh()
+    # submesh 0: red-brick pier shaft
+    m.submesh()
+    _add_box_mesh(m, -0.54, 0.54, -0.54, 0.54, 0.50, 6.85)
+    # submesh 1: light stone/concrete base plinth & impost capital
+    m.submesh()
+    _add_box_mesh(m, -0.60, 0.60, -0.60, 0.60, 0.0, 0.50)
+    _add_box_mesh(m, -0.62, 0.62, -0.60, 0.60, 6.85, 7.60)
+    return m
+
+
+def build_brick_beam_mesh():
+    """Red-brick viaduct spandrel girder with stone cornice: X 0..1, Y -0.52..0.52, Z -1..0."""
+    m = Mesh()
+    # submesh 0: red-brick spandrel body
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, -0.52, 0.52, -0.82, 0.0)
+    # submesh 1: stone/concrete soffit cornice
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, -0.44, 0.44, -1.0, -0.82)
+    return m
+
+
+def build_under_shop_brick_mesh():
+    """Hibiya OKUROJI / Tokyo-Yurakucho red-brick arch storefront: X 0..1, Y 0..1, Z 0..1."""
+    m = Mesh()
+    n_seg = 10
+    arch_y0, arch_y1 = 0.05, 0.95
+    arch_r = (arch_y1 - arch_y0) / 2.0
+    arch_cy = 0.5
+    spring_z = 0.48
+    rise_z = 0.36  # arch intrados crown at z = 0.84
+    ring_t = 0.065
+
+    def arch_z(y):
+        t = (y - arch_cy) / arch_r
+        if abs(t) >= 1.0:
+            return spring_z
+        return spring_z + rise_z * math.sqrt(max(0.0, 1.0 - t * t))
+
+    # submesh 0: red-brick spandrel wall above arch + narrow flanking piers
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, 0.0, arch_y0, 0.0, 1.0)
+    _add_box_mesh(m, 0.0, 1.0, arch_y1, 1.0, 0.0, 1.0)
+    _add_box_mesh(m, 0.0, 1.0, arch_y0, arch_y1, spring_z + rise_z + ring_t, 1.0)
+    for i in range(n_seg):
+        ya = arch_y0 + (arch_y1 - arch_y0) * (i / n_seg)
+        yb = arch_y0 + (arch_y1 - arch_y0) * ((i + 1) / n_seg)
+        za = arch_z((ya + yb) / 2.0) + ring_t
+        if za < 0.98:
+            _add_box_mesh(m, 0.0, 1.0, ya, yb, za, 1.0)
+    # submesh 1: light concrete/stone arch ring (voussoir) & base sill
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.0, 0.05)
+    for i in range(n_seg):
+        ya = arch_y0 + (arch_y1 - arch_y0) * (i / n_seg)
+        yb = arch_y0 + (arch_y1 - arch_y0) * ((i + 1) / n_seg)
+        z_in = arch_z((ya + yb) / 2.0)
+        _add_box_mesh(m, -0.01, 1.01, ya, yb, z_in, min(0.98, z_in + ring_t))
+    # submesh 2: recessed matte-black steel storefront framing + opaque core
+    m.submesh()
+    _add_box_mesh(m, 0.13, 0.87, arch_y0, arch_y1, 0.05, spring_z + rise_z)
+    _add_box_mesh(m, 0.07, 0.93, arch_y0, arch_y1, 0.48, 0.51)  # transom bar
+    for ym in (0.06, 0.28, 0.50, 0.72, 0.94):
+        z_top = arch_z(ym)
+        _add_box_mesh(m, 0.07, 0.93, ym - 0.012, ym + 0.012, 0.05, z_top)
+    # submesh 3: recessed warm-lit storefront glass inside the arch (both X=0 and X=1 faces)
+    m.submesh()
+    for i in range(n_seg):
+        ya = arch_y0 + (arch_y1 - arch_y0) * (i / n_seg)
+        yb = arch_y0 + (arch_y1 - arch_y0) * ((i + 1) / n_seg)
+        z_in = arch_z((ya + yb) / 2.0)
+        _add_box_mesh(m, 0.08, 0.13, ya, yb, 0.05, z_in)
+        _add_box_mesh(m, 0.87, 0.92, ya, yb, 0.05, z_in)
     return m
 
 
 def build_viaduct_assets():
-    """Generate procedural Japanese rigid-frame viaduct & under-viaduct shop facade models/materials."""
+    """Generate procedural Japanese rigid-frame & brick-arch viaduct models/materials."""
     OUT.mkdir(parents=True, exist_ok=True)
     textures = {
         "jpst_viaduct_concrete": tex_viaduct_concrete(),
         "jpst_viaduct_concrete_dark": tex_viaduct_concrete_dark(),
         "jpst_under_shop_wall": tex_under_shop_wall(),
+        "jpst_under_shop_wood": tex_under_shop_wood(),
+        "jpst_viaduct_brick": tex_viaduct_brick(),
     }
     for name, tex in textures.items():
         write_texture_set(name, tex)
@@ -1292,8 +1427,29 @@ def build_viaduct_assets():
     build_under_shop_mesh().write(OUT / "msh/jpst_under_shop_lod0.msh")
     (OUT / "jpst_under_shop.mdl").write_text(_simple_mdl(
         "jpst_under_shop_lod0",
-        ["jpst_under_shop_wall", "jpst_concourse_frame", "jpst_concourse_shop_window", "jpst_viaduct_concrete"],
-        (-0.14, 0.0, 0.0), (1.14, 1.0, 1.0),
+        [
+            "jpst_under_shop_wall", "jpst_under_shop_wood",
+            "jpst_concourse_frame", "jpst_concourse_shop_window", "jpst_viaduct_concrete_dark",
+        ],
+        (-0.05, 0.0, 0.0), (1.05, 1.0, 1.0),
+    ))
+    build_brick_pier_mesh().write(OUT / "msh/jpst_viaduct_brick_pier_lod0.msh")
+    (OUT / "jpst_viaduct_brick_pier.mdl").write_text(_simple_mdl(
+        "jpst_viaduct_brick_pier_lod0",
+        ["jpst_viaduct_brick", "jpst_viaduct_concrete"],
+        (-0.62, -0.60, 0.0), (0.62, 0.60, 7.6),
+    ))
+    build_brick_beam_mesh().write(OUT / "msh/jpst_viaduct_brick_beam_lod0.msh")
+    (OUT / "jpst_viaduct_brick_beam.mdl").write_text(_simple_mdl(
+        "jpst_viaduct_brick_beam_lod0",
+        ["jpst_viaduct_brick", "jpst_viaduct_concrete"],
+        (0.0, -0.52, -1.0), (1.0, 0.52, 0.0),
+    ))
+    build_under_shop_brick_mesh().write(OUT / "msh/jpst_under_shop_brick_lod0.msh")
+    (OUT / "jpst_under_shop_brick.mdl").write_text(_simple_mdl(
+        "jpst_under_shop_brick_lod0",
+        ["jpst_viaduct_brick", "jpst_viaduct_concrete", "jpst_concourse_frame", "jpst_concourse_shop_window"],
+        (-0.01, 0.0, 0.0), (1.01, 1.0, 1.0),
     ))
     print("written viaduct assets into", OUT)
 

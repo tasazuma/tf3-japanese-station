@@ -1491,8 +1491,9 @@ do
 	end
 	local a, _, _ = count("jpst_underviaduct_pillars")
 	local b, bad, ign = count("jpst_underviaduct_shops")
-	-- 2 edges x 4 ranges per elevated block
-	print((b - a ~= 8 or bad > 0 or ign > 0) and "FAIL " or "", "under shops", b - a, bad, ign)
+	local br, badb, ignb = count("jpst_underviaduct_brick")
+	-- 2 wings (wide 20 m block with central arcade) x 4 ranges = 8 units
+	print((b - a ~= 8 or br - a ~= 8 or bad > 0 or badb > 0 or ign > 0 or ignb > 0) and "FAIL " or "", "under shops", b - a, br - a, bad, ign)
 end
 
 -- under-viaduct exits = false: no linkable street exit

@@ -54,7 +54,7 @@ function data()
 				models = {
 					{ id = "jpst_station::/stations/jpst/perron/jpst_under_shop.mdl", transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } },
 				},
-				depth = 2.5, height = 3.5,
+				height = 4.8, fullWidth = true, inset = 0.65, arcadeWidth = 4.6, arcadeMinWidth = 14,
 				ranges = { { -20.0, -15.55 }, { -14.45, -5.55 }, { 5.55, 14.45 }, { 15.55, 20.0 } },
 			},
 			},
@@ -84,7 +84,7 @@ function data()
 				models = {
 					{ id = "jpst_station::/stations/jpst/perron/jpst_under_shop.mdl", transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } },
 				},
-				depth = 2.5, height = 3.5,
+				height = 4.8, fullWidth = true, inset = 0.65, arcadeWidth = 4.6, arcadeMinWidth = 14,
 				ranges = { { -20.0, -15.55 }, { -14.45, -5.55 }, { 5.55, 14.45 }, { 15.55, 20.0 } },
 			},
 			},

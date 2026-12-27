@@ -937,14 +937,39 @@ local function updateUnderViaduct(captureParams, result, transform, tag, slotId,
 					local S = { x1 - x0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x0, y, deckBottom, 1 }
 					addModelTo(cs.models, part.id, T, mul16(S, part.transf), tag)
 				end
+				-- longitudinal girders along both outer column lines (connecting the rigid-frame columns)
+				if beams.longitudinal ~= false then
+					for _, x in ipairs({ x0 + UNDER_COLUMN_INSET, x1 - UNDER_COLUMN_INSET }) do
+						local Lbeam = { 0, 40, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, x, -20, deckBottom, 1 }
+						addModelTo(cs.models, part.id, T, mul16(Lbeam, part.transf), tag)
+					end
+				end
 			end
 		end
 
 		local shops = cfg.shops
 		if shops then
-			local d, hgt = shops.depth or 2.5, shops.height or 3.5
+			local hgt = shops.height or 3.5
+			local wings
+			if shops.fullWidth then
+				local inset = shops.inset or 0.65
+				local innerW = (x1 - x0) - 2 * inset
+				local aw = shops.arcadeWidth
+				if aw and innerW >= (shops.arcadeMinWidth or 14) then
+					-- wide multi-track viaduct: two deep shop wings flanking a central arcade corridor
+					local wd = (innerW - aw) / 2
+					wings = { { x0 + inset, wd }, { (x0 + x1 + aw) / 2, wd } }
+				else
+					-- single/narrow viaduct: full-width shop tucked cleanly inside the outer columns
+					wings = { { x0 + inset, math.max(1.5, innerW) } }
+				end
+			else
+				local d = shops.depth or 2.5
+				wings = { { x0, d }, { x1 - d, d } }
+			end
 			for _, part in ipairs(skinParts(shops)) do
-				for _, xa in ipairs({ x0, x1 - d }) do
+				for _, wg in ipairs(wings) do
+					local xa, d = wg[1], wg[2]
 					for _, r in ipairs(shops.ranges or {}) do
 						local S = { d, 0, 0, 0, 0, r[2] - r[1], 0, 0, 0, 0, hgt, 0, xa, r[1], 0, 1 }
 						addModelTo(cs.models, part.id, T, mul16(S, part.transf), tag)

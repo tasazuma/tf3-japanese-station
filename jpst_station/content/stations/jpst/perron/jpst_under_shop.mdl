@@ -2,14 +2,14 @@
 function data()
 return {
 		boundingInfo = {
-			bbMax = { 1.14, 1.0, 1.0, },
-			bbMin = { -0.14, 0.0, 0.0, },
+			bbMax = { 1.05, 1.0, 1.0, },
+			bbMin = { -0.05, 0.0, 0.0, },
 		},
 		collider = {
 			params = {
-				halfExtents = { 0.6399999999999999, 0.5, 0.5, },
+				halfExtents = { 0.55, 0.5, 0.5, },
 			},
-			transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.49999999999999994, 0.5, 0.5, 1, },
+			transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.5, 0.5, 0.5, 1, },
 			type = "BOX",
 		},
 		lods = {
@@ -17,7 +17,7 @@ return {
 				node = {
 					children = {
 						{
-							materials = { "mat/jpst_under_shop_wall.mtl", "mat/jpst_concourse_frame.mtl", "mat/jpst_concourse_shop_window.mtl", "mat/jpst_viaduct_concrete.mtl", },
+							materials = { "mat/jpst_under_shop_wall.mtl", "mat/jpst_under_shop_wood.mtl", "mat/jpst_concourse_frame.mtl", "mat/jpst_concourse_shop_window.mtl", "mat/jpst_viaduct_concrete_dark.mtl", },
 							mesh = "msh/jpst_under_shop_lod0.msh",
 							name = "jpst_under_shop_lod0",
 							transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, },

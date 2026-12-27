@@ -3,42 +3,50 @@ return {
 	subMeshes = {
 		{
 			indices = {
-				normal = { count = 720, offset = 17568, },
-				position = { count = 720, offset = 16128, },
-				tangent = { count = 720, offset = 18288, },
-				uv0 = { count = 720, offset = 16848, },
+				normal = { count = 720, offset = 33696, },
+				position = { count = 720, offset = 32256, },
+				tangent = { count = 720, offset = 34416, },
+				uv0 = { count = 720, offset = 32976, },
 			},
 		},
 		{
 			indices = {
-				normal = { count = 576, offset = 20160, },
-				position = { count = 576, offset = 19008, },
-				tangent = { count = 576, offset = 20736, },
-				uv0 = { count = 576, offset = 19584, },
+				normal = { count = 864, offset = 36864, },
+				position = { count = 864, offset = 35136, },
+				tangent = { count = 864, offset = 37728, },
+				uv0 = { count = 864, offset = 36000, },
 			},
 		},
 		{
 			indices = {
-				normal = { count = 576, offset = 22464, },
-				position = { count = 576, offset = 21312, },
-				tangent = { count = 576, offset = 23040, },
-				uv0 = { count = 576, offset = 21888, },
+				normal = { count = 1728, offset = 42048, },
+				position = { count = 1728, offset = 38592, },
+				tangent = { count = 1728, offset = 43776, },
+				uv0 = { count = 1728, offset = 40320, },
 			},
 		},
 		{
 			indices = {
-				normal = { count = 144, offset = 23904, },
-				position = { count = 144, offset = 23616, },
-				tangent = { count = 144, offset = 24048, },
-				uv0 = { count = 144, offset = 23760, },
+				normal = { count = 576, offset = 46656, },
+				position = { count = 576, offset = 45504, },
+				tangent = { count = 576, offset = 47232, },
+				uv0 = { count = 576, offset = 46080, },
+			},
+		},
+		{
+			indices = {
+				normal = { count = 144, offset = 48096, },
+				position = { count = 144, offset = 47808, },
+				tangent = { count = 144, offset = 48240, },
+				uv0 = { count = 144, offset = 47952, },
 			},
 		},
 	},
 	vertexAttr = {
-		normal = { count = 4032, numComp = 3, offset = 6720, },
-		position = { count = 4032, numComp = 3, offset = 0, },
-		tangent = { count = 5376, numComp = 4, offset = 10752, },
-		uv0 = { count = 2688, numComp = 2, offset = 4032, },
+		normal = { count = 8064, numComp = 3, offset = 13440, },
+		position = { count = 8064, numComp = 3, offset = 0, },
+		tangent = { count = 10752, numComp = 4, offset = 21504, },
+		uv0 = { count = 5376, numComp = 2, offset = 8064, },
 	},
 }
 end
