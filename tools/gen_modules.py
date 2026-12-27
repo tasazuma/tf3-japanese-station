@@ -887,13 +887,14 @@ UNDER_BEAMS = f'''{{
 				}},
 			}}'''
 # shop unit: unit cube X 0..1 (depth), Y 0..1 (length), Z 0..1 (height), scaled by the update script.
-# Gaps at y = 0 +-8 keep the cross lane and the street exits free.
+# Placed cleanly between the rigid-frame columns (ys = -15, -5, 5, 15; plinth half-width 0.58 m),
+# keeping y = -5..+5 open for the cross lane and street exits.
 UNDER_SHOPS = f'''{{
 				models = {{
 					{{ id = "{MOD}perron/jpst_under_shop.mdl", transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }} }},
 				}},
 				depth = 2.5, height = 3.5,
-				ranges = {{ {{ -19.5, -8.5 }}, {{ 8.5, 19.5 }} }},
+				ranges = {{ {{ -14.3, -5.7 }}, {{ 5.7, 14.3 }} }},
 			}}'''
 UNDER_SKINS = {
     "viaduct": dict(columns=UNDER_COLUMNS, beams=UNDER_BEAMS, exitModels=[], price=40000, order=20),

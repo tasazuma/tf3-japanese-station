@@ -819,33 +819,49 @@ buildConcourse = function(cfg, result, seg, tag)
 		end
 	end
 
+	-- collider for the 2F concourse deck/hall so trees don't poke through it
+	local concH = (cfg.roof and cfg.roof.height) or 4.5
+	table.insert(cs.colliders, {
+		type = "BOX",
+		transf = transf.mul(T, transf.transl(vec3.new((deckL + deckR) / 2, 0, CZ + concH / 2))),
+		params = { halfExtents = { (deckR - deckL) / 2, hw, concH / 2 + 1 } },
+	})
+
 	-- outer sides: into the station building, or a compact parallel exit stair to street level
 	for _, side in ipairs({ layout.SIDE.MINUS_X, layout.SIDE.PLUS_X }) do
 		local dir = (side == layout.SIDE.MINUS_X) and -1 or 1
 		local xDeck = (dir < 0) and deckL or deckR
+		local xRow = (dir < 0) and xL or xR
 		if hasBuilding[side] then
 			-- building concourse node sits 8 m outside the row edge at ground level
 			layout.addLane(cs, { { xDeck, 0, CZ }, { front[side] - dir * BUILDING_HALL_Y, 0, 0 } }, LANE_WIDTH, false, T)
-		elseif cfg.exits ~= false then
-			pier(xDeck - dir * 1.5)
-			local xStair = xDeck + dir * 2.5
-			local xEdge = xDeck + dir * 4.5
-			-- landing out to the side stair, then descend parallel to the tracks (y = 0..16, stays within +-20)
-			layout.addLane(cs, { { xDeck, 0, CZ }, { xStair, 0, CZ }, { xStair, EXIT_RUN, 0 }, { xEdge, EXIT_RUN, 0 } },
-				LANE_WIDTH, false, T)
-			addModelTo(cs.models, FLOOR_DECK_MODEL, T,
-				beamTransf({ xDeck, 0, CZ }, { xDeck + dir * 4.0, 0, CZ }, RAMP_WIDTH + 1, RAMP_DEPTH_SCALE), tag)
-			addModelTo(cs.models, FLOOR_DECK_MODEL, T,
-				beamTransf({ xStair, 0, CZ }, { xStair, EXIT_RUN, 0 }, RAMP_WIDTH, RAMP_DEPTH_SCALE), tag)
-			if cfg.roof then
-				local ch = 3.4
-				addModelTo(cs.models, FLOOR_DECK_MODEL, T,
-					beamTransf({ xStair, 0, CZ + ch }, { xStair, EXIT_RUN, ch }, RAMP_WIDTH + 0.6, 0.35), tag)
+		else
+			-- clear trees and pave under the outer concourse overhang
+			local ox0, ox1 = math.min(xDeck, xRow), math.max(xDeck, xRow)
+			if ox1 - ox0 > 0.01 then
+				addBox(cs, T, ox0, -hw, ox1, hw, CZ / 2, "EQUAL", layout.GROUND_MODES_PLATFORM, CZ / 2)
 			end
-			layout.addLane(cs, { { xEdge, EXIT_RUN - 3, 0 }, { xEdge, EXIT_RUN, 0 }, { xEdge, EXIT_RUN + 3, 0 } },
-				LANE_WIDTH, true, T)
-			local x0, x1 = math.min(xDeck, xEdge), math.max(xDeck, xEdge)
-			addBox(cs, T, x0, EXIT_RUN - 3, x1, EXIT_RUN + 3, nil, "EQUAL", layout.GROUND_MODES_PLATFORM)
+			if cfg.exits ~= false then
+				pier(xDeck - dir * 1.5)
+				local xStair = xDeck + dir * 2.5
+				local xEdge = xDeck + dir * 4.5
+				-- landing out to the side stair, then descend parallel to the tracks (y = 0..16, stays within +-20)
+				layout.addLane(cs, { { xDeck, 0, CZ }, { xStair, 0, CZ }, { xStair, EXIT_RUN, 0 }, { xEdge, EXIT_RUN, 0 } },
+					LANE_WIDTH, false, T)
+				addModelTo(cs.models, FLOOR_DECK_MODEL, T,
+					beamTransf({ xDeck, 0, CZ }, { xDeck + dir * 4.0, 0, CZ }, RAMP_WIDTH + 1, RAMP_DEPTH_SCALE), tag)
+				addModelTo(cs.models, FLOOR_DECK_MODEL, T,
+					beamTransf({ xStair, 0, CZ }, { xStair, EXIT_RUN, 0 }, RAMP_WIDTH, RAMP_DEPTH_SCALE), tag)
+				if cfg.roof then
+					local ch = 3.4
+					addModelTo(cs.models, FLOOR_DECK_MODEL, T,
+						beamTransf({ xStair, 0, CZ + ch }, { xStair, EXIT_RUN, ch }, RAMP_WIDTH + 0.6, 0.35), tag)
+				end
+				layout.addLane(cs, { { xEdge, EXIT_RUN - 3, 0 }, { xEdge, EXIT_RUN, 0 }, { xEdge, EXIT_RUN + 3, 0 } },
+					LANE_WIDTH, true, T)
+				local x0, x1 = math.min(xDeck, xEdge), math.max(xDeck, xEdge)
+				addBox(cs, T, x0, -2.5, x1, EXIT_RUN + 3, CZ / 2, "EQUAL", layout.GROUND_MODES_PLATFORM, CZ / 2)
+			end
 		end
 	end
 end
