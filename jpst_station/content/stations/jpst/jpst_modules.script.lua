@@ -836,11 +836,6 @@ buildConcourse = function(cfg, result, seg, tag)
 			-- building concourse node sits 8 m outside the row edge at ground level
 			layout.addLane(cs, { { xDeck, 0, CZ }, { front[side] - dir * BUILDING_HALL_Y, 0, 0 } }, LANE_WIDTH, false, T)
 		else
-			-- clear trees and pave under the outer concourse overhang
-			local ox0, ox1 = math.min(xDeck, xRow), math.max(xDeck, xRow)
-			if ox1 - ox0 > 0.01 then
-				addBox(cs, T, ox0, -hw, ox1, hw, CZ / 2, "EQUAL", layout.GROUND_MODES_PLATFORM, CZ / 2)
-			end
 			if cfg.exits ~= false then
 				pier(xDeck - dir * 1.5)
 				local xStair = xDeck + dir * 2.5
@@ -859,8 +854,15 @@ buildConcourse = function(cfg, result, seg, tag)
 				end
 				layout.addLane(cs, { { xEdge, EXIT_RUN - 3, 0 }, { xEdge, EXIT_RUN, 0 }, { xEdge, EXIT_RUN + 3, 0 } },
 					LANE_WIDTH, true, T)
-				local x0, x1 = math.min(xDeck, xEdge), math.max(xDeck, xEdge)
-				addBox(cs, T, x0, -2.5, x1, EXIT_RUN + 3, CZ / 2, "EQUAL", layout.GROUND_MODES_PLATFORM, CZ / 2)
+				-- single rectangle covering both the overhang and the full exit stair run (avoids L-shaped terrain pits)
+				local x0, x1 = math.min(xRow, xEdge), math.max(xRow, xEdge)
+				addBox(cs, T, x0, -hw, x1, EXIT_RUN + 3, CZ / 2, "EQUAL", layout.GROUND_MODES_PLATFORM, CZ / 2)
+			else
+				-- clear trees and pave under the outer concourse overhang
+				local ox0, ox1 = math.min(xDeck, xRow), math.max(xDeck, xRow)
+				if ox1 - ox0 > 0.01 then
+					addBox(cs, T, ox0, -hw, ox1, hw, CZ / 2, "EQUAL", layout.GROUND_MODES_PLATFORM, CZ / 2)
+				end
 			end
 		end
 	end
