@@ -1597,53 +1597,45 @@ def build_modern_building_assets():
     print("written modern building assets into", OUT)
 
 
-def tex_rotary_asphalt(n=64):
-    """Dark charcoal Japanese road asphalt with fine mineral aggregate speckle."""
+def tex_rotary_asphalt(n=32):
+    """Smooth medium-dark road asphalt matching vanilla street stubs (flat normal for large scaled slabs)."""
     alb, hm, mga = [], [], []
     for y in range(n):
         ra, rh, rm = [], [], []
         for x in range(n):
-            j = int(12 * hash01(x, y)) - 6
-            c = 58 + j
-            ra.append((c, c + 1, c + 3))
-            rh.append(0.1 * (hash01(x, y) - 0.5))
-            rm.append((0, 48, 255))
+            j = int(4 * hash01(x, y)) - 2
+            ra.append((96 + j, 94 + j, 92 + j))
+            rh.append(0.0)
+            rm.append((0, 42, 255))
         alb.append(ra); hm.append(rh); mga.append(rm)
     return alb, normal_from_height(hm, 1.0), mga
 
 
-def tex_rotary_paving(n=64):
-    """Bright light-grey Japanese interlocking sidewalk tiles."""
+def tex_rotary_paving(n=32):
+    """Smooth bright light-grey Japanese concrete sidewalk paving (flat normal for large scaled slabs)."""
     alb, hm, mga = [], [], []
     for y in range(n):
         ra, rh, rm = [], [], []
-        rseam = (y % 8 == 0)
-        off = 4 if ((y // 8) % 2) else 0
         for x in range(n):
-            cseam = ((x + off) % 8 == 0)
-            if rseam or cseam:
-                ra.append((154, 156, 159))
-                rh.append(-0.2)
-            else:
-                j = int(8 * hash01((x + off) // 8, y // 8)) + int(4 * hash01(x, y))
-                c = 190 + j
-                ra.append((c, c + 1, c + 2))
-                rh.append(0.0)
-            rm.append((0, 62, 255))
+            j = int(4 * hash01(x, y)) - 2
+            c = 196 + j
+            ra.append((c, c + 1, c + 2))
+            rh.append(0.0)
+            rm.append((0, 58, 255))
         alb.append(ra); hm.append(rh); mga.append(rm)
     return alb, normal_from_height(hm, 1.0), mga
 
 
-def tex_rotary_grass(n=64):
-    """Manicured green lawn for the central rotary planter island."""
+def tex_rotary_grass(n=32):
+    """Smooth manicured lawn green matching TF3 grass (flat normal for large scaled slabs)."""
     alb, hm, mga = [], [], []
     for y in range(n):
         ra, rh, rm = [], [], []
         for x in range(n):
-            j = int(16 * hash01(x, y)) - 8
-            ra.append((68 + j, 112 + j, 54 + j // 2))
-            rh.append(0.15 * (hash01(x, y) - 0.5))
-            rm.append((0, 35, 255))
+            j = int(6 * hash01(x, y)) - 3
+            ra.append((86 + j, 124 + j, 60 + j // 2))
+            rh.append(0.0)
+            rm.append((0, 32, 255))
         alb.append(ra); hm.append(rh); mga.append(rm)
     return alb, normal_from_height(hm, 1.0), mga
 
