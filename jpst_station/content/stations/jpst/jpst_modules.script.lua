@@ -1481,7 +1481,9 @@ local function updateBusBay(captureParams, result, transform, tag, slotId, addMo
 	transform = layout.forecourtTransf(L, f.side, f.seg, f.d, w, h, f.level)
 	local align = cfg.terrain or "EQUAL"
 
-	addBox(cs, transform, -hx, roadY - 3.5, hx, kerbY, 4, align, cfg.ground or ROTARY_GROUND, 2)
+	local outerY = roadY - 6.0
+	local outerKerbY = roadY - 4.0
+	addBox(cs, transform, -hx, outerY, hx, kerbY, 4, align, cfg.ground or ROTARY_GROUND, 2)
 	addBox(cs, transform, -hx, kerbY, hx, hy, 4, align, cfg.sidewalkGround or ROTARY_SIDEWALK, 2)
 
 	-- bus lane stops: cell column boundaries clipped to the straight, from +X to -X
@@ -1492,8 +1494,11 @@ local function updateBusBay(captureParams, result, transform, tag, slotId, addMo
 		if x1 - x0 > 1 then stops[#stops + 1] = { x1, x0 } end
 	end
 	if cfg.surfaces ~= false then
-		addRotaryRect(cs, transform, ROTARY_ASPHALT_MODEL, -hx, roadY - 3.5, hx, kerbY, tag)
+		addRotaryRect(cs, transform, ROTARY_ASPHALT_MODEL, -hx, outerKerbY, hx, kerbY, tag)
 		addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, -hx, kerbY, hx, hy, tag)
+		-- outer sidewalk along the street edge, flush with the street stubs (eliminates the bottom notch)
+		addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, -stopX, outerY, stopX, outerKerbY, tag)
+		addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, -stopX, outerKerbY + 0.2, stopX, outerKerbY + 0.4, tag)
 		for _, st in ipairs(stops) do
 			local bx0, bx1 = st[2] + 3.5, st[1] - 3.5
 			if bx1 - bx0 > 4 then
