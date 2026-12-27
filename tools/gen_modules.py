@@ -259,7 +259,7 @@ function data()
 		availability = {{ yearFrom = 0, yearTo = 0 }},
 		menuCategory = {{
 			categories = {{
-				{{ category = "modules_platforms", filterCategories = {{ "passenger" }}, order = {order_off + 10 + i} }},
+				{{ category = "modules_platforms", filterCategories = {{ "passenger" }}, order = {order_off // 10 + 10 + i} }},
 			}},
 		}},
 		description = {{

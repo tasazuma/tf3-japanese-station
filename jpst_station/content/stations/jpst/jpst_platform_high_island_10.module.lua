@@ -26,7 +26,7 @@ function data()
 		availability = { yearFrom = 0, yearTo = 0 },
 		menuCategory = {
 			categories = {
-				{ category = "modules_platforms", filterCategories = { "passenger" }, order = 211 },
+				{ category = "modules_platforms", filterCategories = { "passenger" }, order = 31 },
 			},
 		},
 		description = {
