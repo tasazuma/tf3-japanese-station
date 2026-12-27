@@ -482,6 +482,63 @@ function data()
 	}}
 end
 ''')
+    small_jp = [
+        ("jpst_building_wooden", "JPST_BUILDING_WOODEN", "jpst_bldg_wooden.mdl",
+         24, 12, 8, 22000, 3000, 40, 0.15, 11, "main_building_1_era_a"),
+        ("jpst_building_suburban", "JPST_BUILDING_SUBURBAN", "jpst_bldg_suburban.mdl",
+         32, 14, 11, 38000, 5000, 70, 0.2, 12, "main_building_1_era_c"),
+    ]
+    for fname, key, mdl, length, depth, height, price, maint, cap, comfort, order, icon in small_jp:
+        write(fname, HEADER + f'''local config = {{
+	length = {length},
+	depth = {depth},
+	height = {height},
+	models = {{
+		"{MOD}perron/{mdl}",
+	}},
+}}
+
+function data()
+	return {{
+		availability = {{ yearFrom = 0, yearTo = 0 }},
+		menuCategory = {{
+			categories = {{
+				{{ category = "modules_building", filterCategories = {{ "passenger" }}, order = {order} }},
+			}},
+		}},
+		description = {{
+			name = _("{key}_NAME"),
+			description = _("{key}_DESC"),
+			icon = "::/stations/rail/modular_station/{icon}.tga",
+			previewIcon = "::/stations/rail/modular_station/{icon}_preview@2x.tga",
+			attributes = {{
+				cost = {{ {price}, -1 }},
+				maintenanceCost = {{ {maint}, -1 }},
+			}},
+		}},
+		type = "jpst_building",
+		metadata = {{
+			jpst_depth = {depth},
+			moreCapacity = {{ passenger = {cap} }},
+			emissionConfig = {{ noise = 1, pollution = 2 }},
+			catchmentPassenger = {{ radius = 180 }},
+			comfortFactor = {comfort},
+			price = {price},
+			maintenanceCost = {maint},
+			snapPoint = transf.transl(vec3.new(0, -{depth + 7}, 0)),
+		}},
+		updateScript = {{
+			fileName = "{SCRIPT}@building.updateFn",
+			params = config,
+		}},
+		getModelsScript = {{
+			fileName = "{SCRIPT}@building.getModelsFn",
+			params = config,
+		}},
+		builderAudioRes = "{AUDIO}",
+	}}
+end
+''')
 
 
 def brick_models(k):

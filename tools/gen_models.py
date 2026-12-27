@@ -1754,6 +1754,246 @@ def build_rotary_assets():
     print("written rotary assets into", OUT)
 
 
+def tex_bldg_wood_siding(n=64):
+    """Weathered dark-brown Japanese clapboard siding (下見板張り)."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        seam = (y % 8 == 0)
+        plank = y // 8
+        for x in range(n):
+            grain = int(6 * hash01(x // 4, y))
+            var = int(10 * hash01(plank, 7))
+            if seam:
+                ra.append((54, 40, 30))
+                rh.append(-0.35)
+            else:
+                ra.append((88 + var + grain, 64 + var // 2 + grain // 2, 46 + var // 3))
+                rh.append(0.0)
+            rm.append((0, 48, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_bldg_plaster(n=32):
+    """Warm cream-white Japanese shikkui plaster wall (漆喰壁)."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        for x in range(n):
+            j = int(6 * hash01(x, y)) - 3
+            ra.append((232 + j, 224 + j, 208 + j))
+            rh.append(0.0)
+            rm.append((0, 42, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_bldg_kawara(n=64):
+    """Traditional Japanese dark blue-grey kawara roof tiles (瓦屋根)."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        row_seam = (y % 8 == 0)
+        for x in range(n):
+            flute = math.sin((x % 8) * math.pi / 4.0)
+            j = int(6 * hash01(x // 8, y // 8))
+            if row_seam:
+                ra.append((44, 48, 54))
+                rh.append(-0.35)
+            else:
+                c = 62 + j + int(8 * flute)
+                ra.append((c, c + 4, c + 10))
+                rh.append(0.25 * flute)
+            rm.append((30, 82, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def _add_sloped_gable_x(m, x0, x1, y0, y1, z_eave, z_ridge, thick=0.28):
+    """Closed gabled roof running along X (ridge at y=(y0+y1)/2)."""
+    ym = (y0 + y1) / 2.0
+    dy, dz = ym - y0, z_ridge - z_eave
+    hl = math.sqrt(dy * dy + dz * dz)
+    ny, nz = dz / hl, dy / hl
+    uv = [(0, 0), (4, 0), (4, 2), (0, 2)]
+    # -Y slope top & underside
+    m.quad([(x0, y0, z_eave + thick), (x1, y0, z_eave + thick), (x1, ym, z_ridge + thick), (x0, ym, z_ridge + thick)],
+           uv, (0, -ny, nz), (1, 0, 0))
+    m.quad([(x1, y0, z_eave), (x0, y0, z_eave), (x0, ym, z_ridge), (x1, ym, z_ridge)],
+           uv, (0, ny, -nz), (-1, 0, 0))
+    # +Y slope top & underside
+    m.quad([(x1, y1, z_eave + thick), (x0, y1, z_eave + thick), (x0, ym, z_ridge + thick), (x1, ym, z_ridge + thick)],
+           uv, (0, ny, nz), (-1, 0, 0))
+    m.quad([(x0, y1, z_eave), (x1, y1, z_eave), (x1, ym, z_ridge), (x0, ym, z_ridge)],
+           uv, (0, -ny, -nz), (1, 0, 0))
+    # eave fascias
+    _add_box_mesh(m, x0, x1, y0 - 0.05, y0 + 0.08, z_eave, z_eave + thick)
+    _add_box_mesh(m, x0, x1, y1 - 0.08, y1 + 0.05, z_eave, z_eave + thick)
+    # ridge cap (棟瓦)
+    _add_box_mesh(m, x0 - 0.05, x1 + 0.05, ym - 0.28, ym + 0.28, z_ridge + thick - 0.05, z_ridge + thick + 0.30)
+
+
+def _add_sloped_gable_y(m, x0, x1, y0, y1, z_eave, z_ridge, thick=0.22):
+    """Closed gabled porch roof running along Y (ridge at x=(x0+x1)/2)."""
+    xm = (x0 + x1) / 2.0
+    dx, dz = xm - x0, z_ridge - z_eave
+    hl = math.sqrt(dx * dx + dz * dz)
+    nx, nz = dz / hl, dx / hl
+    uv = [(0, 0), (2, 0), (2, 2), (0, 2)]
+    # -X slope top & underside
+    m.quad([(x0, y1, z_eave + thick), (x0, y0, z_eave + thick), (xm, y0, z_ridge + thick), (xm, y1, z_ridge + thick)],
+           uv, (-nx, 0, nz), (0, -1, 0))
+    m.quad([(x0, y0, z_eave), (x0, y1, z_eave), (xm, y1, z_ridge), (xm, y0, z_ridge)],
+           uv, (nx, 0, -nz), (0, 1, 0))
+    # +X slope top & underside
+    m.quad([(x1, y0, z_eave + thick), (x1, y1, z_eave + thick), (xm, y1, z_ridge + thick), (xm, y0, z_ridge + thick)],
+           uv, (nx, 0, nz), (0, 1, 0))
+    m.quad([(x1, y1, z_eave), (x1, y0, z_eave), (xm, y0, z_ridge), (xm, y1, z_ridge)],
+           uv, (-nx, 0, -nz), (0, -1, 0))
+    _add_box_mesh(m, xm - 0.20, xm + 0.20, y0 - 0.05, y1 + 0.05, z_ridge + thick - 0.05, z_ridge + thick + 0.24)
+
+
+def build_wooden_building_mesh():
+    """Traditional Japanese wooden local station (国鉄ローカル木造駅舎):
+    X -12..+12 (24 m), Y -12..0 (street at -12, tracks at 0), Z 0..7.6."""
+    m = Mesh()
+    # submesh 0: kawara gabled roof (main building + street-side entrance porch 車寄せ)
+    m.submesh()
+    _add_sloped_gable_x(m, -13.0, 13.0, -12.9, 0.9, 4.0, 7.1, 0.26)
+    _add_sloped_gable_y(m, -3.8, 3.8, -15.4, -10.0, 3.55, 5.25, 0.20)
+
+    # submesh 1: dark-brown weathered clapboard lower walls & timber posts/beams
+    m.submesh()
+    _add_box_mesh(m, -12.0, 12.0, -12.0, 0.0, 0.35, 2.05)  # lower clapboard wainscot
+    # timber corner & bay posts, eaves fascia, and porch posts
+    for xp in (-12.0, -6.0, -3.2, 3.2, 6.0, 12.0):
+        _add_box_mesh(m, xp - 0.14, xp + 0.14, -12.08, -11.88, 0.35, 4.10)
+        _add_box_mesh(m, xp - 0.14, xp + 0.14, -0.12, 0.08, 0.35, 4.10)
+    for xp in (-3.3, 3.3):
+        _add_box_mesh(m, xp - 0.16, xp + 0.16, -14.95, -14.63, 0.0, 3.60)  # porch timber pillars
+        _add_box_mesh(m, xp - 0.12, xp + 0.12, -14.95, -11.90, 3.35, 3.60) # porch side beams
+    _add_box_mesh(m, -3.5, 3.5, -14.95, -14.63, 3.35, 3.60)                # porch front beam
+    # window mullions
+    for xc in (-9.0, -4.6, 4.6, 9.0):
+        _add_box_mesh(m, xc - 0.06, xc + 0.06, -12.10, -11.95, 1.30, 3.15)
+        _add_box_mesh(m, xc - 0.06, xc + 0.06, -0.05, 0.10, 1.30, 3.15)
+
+    # submesh 2: warm cream shikkui plaster upper walls & gable end triangles
+    m.submesh()
+    _add_box_mesh(m, -11.95, 11.95, -11.95, -0.05, 2.05, 4.10)  # upper plaster walls
+    # stepped gable end triangles at X = +-11.95 & porch gable front at Y = -14.8
+    for i in range(6):
+        t0, t1 = i / 6.0, (i + 1) / 6.0
+        za, zb = 4.05 + t0 * 3.0, 4.05 + t1 * 3.0
+        half_y = 6.0 * (1.0 - (t0 + t1) / 2.0)
+        _add_box_mesh(m, -11.95, 11.95, -6.0 - half_y, -6.0 + half_y, za, zb)
+    for i in range(4):
+        t0, t1 = i / 4.0, (i + 1) / 4.0
+        za, zb = 3.55 + t0 * 1.65, 3.55 + t1 * 1.65
+        half_x = 3.4 * (1.0 - (t0 + t1) / 2.0)
+        _add_box_mesh(m, -half_x, half_x, -14.90, -14.65, za, zb)
+    # classic white station nameplate signboard above porch
+    _add_box_mesh(m, -2.2, 2.2, -15.05, -14.90, 3.65, 4.35)
+
+    # submesh 3: warm-lit wooden-framed windows & sliding entrance doors
+    m.submesh()
+    for xa, xb in ((-10.6, -7.4), (-5.4, -3.8), (3.8, 5.4), (7.4, 10.6)):
+        _add_box_mesh(m, xa, xb, -12.06, -11.90, 1.35, 3.10)
+        _add_box_mesh(m, xa, xb, -0.10, 0.06, 1.35, 3.10)
+    _add_box_mesh(m, -2.4, 2.4, -12.06, -11.88, 0.35, 3.20)  # street main sliding doors
+    _add_box_mesh(m, -2.4, 2.4, -0.12, 0.06, 0.35, 3.20)     # track-side ticket gate doors
+
+    # submesh 4: concrete foundation plinth & entrance step
+    m.submesh()
+    _add_box_mesh(m, -12.15, 12.15, -12.15, 0.15, 0.0, 0.35)
+    _add_box_mesh(m, -3.6, 3.6, -15.1, -12.0, 0.0, 0.18)
+    return m
+
+
+def build_suburban_building_mesh():
+    """Compact modern Japanese suburban station (郊外モダン駅舎, 2-story):
+    X -16..+16 (32 m), Y -14..0 (street at -14, tracks at 0), Z 0..10.6."""
+    m = Mesh()
+    # submesh 0: off-white architectural ALC walls (2F flanking wings & canopy fascia)
+    m.submesh()
+    _add_box_mesh(m, -16.0, 16.0, -14.0, 0.0, 4.2, 8.8)      # main 2F body
+    _add_box_mesh(m, -16.0, 16.0, -17.0, -13.8, 3.85, 4.20)  # wide entrance canopy fascia
+
+    # submesh 1: warm vertical cedar wood louver screen on 2F center & 1F accent walls
+    m.submesh()
+    for i in range(21):
+        xl = -6.5 + i * (13.0 / 20.0)
+        _add_box_mesh(m, xl - 0.10, xl + 0.10, -14.22, -13.95, 4.35, 8.65)
+    for xa, xb in ((-15.6, -13.2), (13.2, 15.6)):
+        _add_box_mesh(m, xa, xb, -14.05, -13.3, 0.20, 4.20)
+
+    # submesh 2: matte dark charcoal steel frames, 1F piers, mullions & canopy underside
+    m.submesh()
+    _add_box_mesh(m, -15.8, 15.8, -12.6, -0.7, 0.0, 4.2)     # 1F interior core
+    for xp in (-15.7, -9.0, -3.5, 3.5, 9.0, 15.7):
+        _add_box_mesh(m, xp - 0.30, xp + 0.30, -14.0, -12.8, 0.0, 4.2)
+    _add_box_mesh(m, -16.0, 16.0, -16.9, -13.8, 3.68, 3.85)  # canopy steel underside
+    for xp in (-10.0, -3.5, 3.5, 10.0):
+        _add_box_mesh(m, xp - 0.12, xp + 0.12, -16.4, -16.16, 0.0, 3.68)  # canopy columns
+    _add_box_mesh(m, -13.2, 13.2, -13.15, -12.95, 3.00, 3.15)  # 1F transom
+    for xm in (-11.2, -6.2, -1.2, 1.2, 6.2, 11.2):
+        _add_box_mesh(m, xm - 0.07, xm + 0.07, -13.15, -12.95, 0.20, 4.10)
+
+    # submesh 3: warm-lit 1F station lobby & storefront glass (street & track sides)
+    m.submesh()
+    for xa, xb in ((-13.1, -9.3), (-8.7, -3.8), (-3.2, 3.2), (3.8, 8.7), (9.3, 13.1)):
+        _add_box_mesh(m, xa, xb, -13.10, -12.60, 0.20, 4.05)
+    _add_box_mesh(m, -12.0, 12.0, -0.70, -0.15, 0.20, 3.90)  # track-side hall glazing
+
+    # submesh 4: cool architectural glass (2F ribbon windows & center glazing behind louvers)
+    m.submesh()
+    _add_box_mesh(m, -6.5, 6.5, -14.08, -13.85, 4.6, 8.4)
+    for xa, xb in ((-14.8, -7.8), (7.8, 14.8)):
+        _add_box_mesh(m, xa, xb, -14.08, -13.85, 5.2, 7.8)
+    _add_box_mesh(m, -13.0, 13.0, -0.15, 0.05, 5.2, 7.8)     # track-side 2F ribbon window
+
+    # submesh 5: JR/modern emerald-green station sign accent on canopy
+    m.submesh()
+    _add_box_mesh(m, -4.5, 4.5, -17.08, -16.96, 3.88, 4.16)
+
+    # submesh 6: overhanging flat dark-steel roof, HVAC unit & base plinth
+    m.submesh()
+    _add_box_mesh(m, -16.8, 16.8, -15.1, 0.6, 8.8, 9.55)
+    _add_box_mesh(m, -6.0, 6.0, -10.0, -3.5, 9.55, 10.6)
+    _add_box_mesh(m, -16.0, 16.0, -14.0, 0.0, 0.0, 0.20)
+    return m
+
+
+def build_small_building_assets():
+    """Generate procedural Japanese wooden local & suburban modern small station buildings."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    textures = {
+        "jpst_bldg_wood_siding": tex_bldg_wood_siding(),
+        "jpst_bldg_plaster": tex_bldg_plaster(),
+        "jpst_bldg_kawara": tex_bldg_kawara(),
+    }
+    for name, tex in textures.items():
+        write_texture_set(name, tex)
+        (OUT / f"mat/{name}.mtl").write_text(MTL % {"n": name})
+    build_wooden_building_mesh().write(OUT / "msh/jpst_bldg_wooden_lod0.msh")
+    (OUT / "jpst_bldg_wooden.mdl").write_text(_simple_mdl(
+        "jpst_bldg_wooden_lod0",
+        ["jpst_bldg_kawara", "jpst_bldg_wood_siding", "jpst_bldg_plaster",
+         "jpst_concourse_shop_window", "jpst_viaduct_concrete"],
+        (-13.0, -15.4, 0.0), (13.0, 0.9, 7.7),
+    ))
+    build_suburban_building_mesh().write(OUT / "msh/jpst_bldg_suburban_lod0.msh")
+    (OUT / "jpst_bldg_suburban.mdl").write_text(_simple_mdl(
+        "jpst_bldg_suburban_lod0",
+        ["jpst_bldg_alc", "jpst_under_shop_wood", "jpst_concourse_frame",
+         "jpst_concourse_shop_window", "jpst_concourse_glass", "jpst_bldg_jr_green",
+         "jpst_viaduct_concrete_dark"],
+        (-16.8, -17.1, 0.0), (16.8, 0.6, 10.6),
+    ))
+    print("written small building assets into", OUT)
+
+
 def main():
     import sys
     if "--concourse-only" in sys.argv:
@@ -1764,6 +2004,10 @@ def main():
         return
     if "--building-only" in sys.argv:
         build_modern_building_assets()
+        build_small_building_assets()
+        return
+    if "--small-buildings-only" in sys.argv:
+        build_small_building_assets()
         return
     if "--rotary-only" in sys.argv:
         build_rotary_assets()
