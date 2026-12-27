@@ -710,20 +710,17 @@ end
 
 ROTARY_SIZES = [(1, 1), (2, 1), (2, 2)]
 ROTARY_CELL_PRICE = 20000
-SHELTER = "::/assets/stations/street/shelter_era_c_"
 # per bus stop, relative to (stop centre x, kerb y), +y into the sidewalk; buses stop heading -x
-ROTARY_STOP_MODELS = [(SHELTER + "l_1.mdl", -2.9, 1.0, 0)] + [
-    (SHELTER + "rep_1.mdl", x, 1.0, 0) for x in (-2.9, -1.45, 0, 1.45)] + [
-    (SHELTER + "r_1.mdl", 2.9, 1.0, 0),
-    ("::/assets/stations/street/bus_stop_sign_era_c_1.mdl", -6, 0.6, 0),
-    (STREETS + "street_light_eu_c.mdl", 7, 0.8, 0),
+ROTARY_STOP_MODELS = [
+    (f"{MOD}perron/jpst_bus_canopy.mdl", 0, 0, 0),
+    (STREETS + "street_light_eu_c.mdl", 8.5, 0.9, 0),
 ]
 
 
 def rotary_models(w, h):
-    # trees on the green island, relative to the module centre
-    xs = [0] if w == 1 else [-15, 0, 15]
-    ys = [-1.0] if h == 1 else [-17.0, -5.0]
+    # neatly spaced trees on the raised green planter island, relative to the module centre
+    xs = [0] if w == 1 else [-16, 16]
+    ys = [-1.0] if h == 1 else [-11.0]
     return [(TREE, x, y, 0) for y in ys for x in xs]
 
 

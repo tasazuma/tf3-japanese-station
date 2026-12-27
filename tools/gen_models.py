@@ -1597,6 +1597,171 @@ def build_modern_building_assets():
     print("written modern building assets into", OUT)
 
 
+def tex_rotary_asphalt(n=64):
+    """Dark charcoal Japanese road asphalt with fine mineral aggregate speckle."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        for x in range(n):
+            j = int(12 * hash01(x, y)) - 6
+            c = 58 + j
+            ra.append((c, c + 1, c + 3))
+            rh.append(0.1 * (hash01(x, y) - 0.5))
+            rm.append((0, 48, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_rotary_paving(n=64):
+    """Bright light-grey Japanese interlocking sidewalk tiles."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        rseam = (y % 8 == 0)
+        off = 4 if ((y // 8) % 2) else 0
+        for x in range(n):
+            cseam = ((x + off) % 8 == 0)
+            if rseam or cseam:
+                ra.append((154, 156, 159))
+                rh.append(-0.2)
+            else:
+                j = int(8 * hash01((x + off) // 8, y // 8)) + int(4 * hash01(x, y))
+                c = 190 + j
+                ra.append((c, c + 1, c + 2))
+                rh.append(0.0)
+            rm.append((0, 62, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_rotary_grass(n=64):
+    """Manicured green lawn for the central rotary planter island."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        for x in range(n):
+            j = int(16 * hash01(x, y)) - 8
+            ra.append((68 + j, 112 + j, 54 + j // 2))
+            rh.append(0.15 * (hash01(x, y) - 0.5))
+            rm.append((0, 35, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_rotary_paint(n=16):
+    """Crisp matte-white thermoplastic road marking paint."""
+    alb = [[(236, 238, 240)] * n for _ in range(n)]
+    hm = [[0.0] * n for _ in range(n)]
+    mga = [[(0, 75, 255)] * n for _ in range(n)]
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_rotary_bus_blue(n=16):
+    """Japanese bus-stop signboard blue."""
+    alb = [[(26, 94, 178)] * n for _ in range(n)]
+    hm = [[0.0] * n for _ in range(n)]
+    mga = [[(25, 150, 255)] * n for _ in range(n)]
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def build_unit_slab_mesh(z0, z1):
+    m = Mesh()
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, z0, z1)
+    return m
+
+
+def build_rotary_sidewalk_mesh():
+    """Unit raised Japanese sidewalk/boarding island: X 0..1, Y 0..1, Z 0..0.18."""
+    m = Mesh()
+    # submesh 0: concrete kerb base
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.0, 0.14)
+    # submesh 1: light-grey tile top surface
+    m.submesh()
+    _add_box_mesh(m, 0.005, 0.995, 0.005, 0.995, 0.14, 0.18)
+    return m
+
+
+def build_rotary_planter_mesh():
+    """Unit raised concrete-kerbed green planter island: X 0..1, Y 0..1, Z 0..0.38."""
+    m = Mesh()
+    # submesh 0: concrete kerb wall
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.0, 0.35)
+    # submesh 1: manicured green lawn inset on top
+    m.submesh()
+    _add_box_mesh(m, 0.02, 0.98, 0.04, 0.96, 0.35, 0.40)
+    return m
+
+
+def build_bus_canopy_mesh():
+    """Modern Japanese bus stop canopy (CIAL Tsurumi / Kawasaki style):
+    X -7..+7 (14 m along kerb), Y 0.3..3.6 (+Y into sidewalk), Z 0..3.35."""
+    m = Mesh()
+    # submesh 0: crisp white architectural canopy roof slab & sign display panel
+    m.submesh()
+    _add_box_mesh(m, -7.0, 7.0, 0.35, 3.55, 3.10, 3.35)     # main white roof
+    _add_box_mesh(m, -6.95, -6.55, 0.50, 0.86, 1.05, 2.05)  # timetable panel on bus-stop pole
+    # submesh 1: dark steel structural columns, roof beams, windbreak frame & bench
+    m.submesh()
+    _add_box_mesh(m, -6.9, 6.9, 0.45, 3.45, 2.95, 3.10)     # roof steel frame
+    for xc in (-5.5, -1.8, 1.8, 5.5):
+        _add_box_mesh(m, xc - 0.10, xc + 0.10, 2.55, 2.75, 0.0, 2.95)  # columns
+        _add_box_mesh(m, xc - 0.08, xc + 0.08, 0.55, 2.75, 2.82, 2.95) # cantilever arms
+    _add_box_mesh(m, -5.5, 5.5, 2.72, 2.82, 0.25, 0.35)     # bottom windbreak rail
+    _add_box_mesh(m, -5.5, 5.5, 2.72, 2.82, 2.55, 2.65)     # top windbreak rail
+    _add_box_mesh(m, -2.5, 2.5, 2.15, 2.60, 0.42, 0.50)     # waiting bench
+    for xl in (-2.2, 0.0, 2.2):
+        _add_box_mesh(m, xl - 0.06, xl + 0.06, 2.20, 2.55, 0.0, 0.42)
+    # submesh 2: glass windbreak screen
+    m.submesh()
+    _add_box_mesh(m, -5.4, 5.4, 2.74, 2.80, 0.35, 2.55)
+    # submesh 3: iconic blue Japanese bus-stop signboard pillar (バス停)
+    m.submesh()
+    _add_box_mesh(m, -7.0, -6.5, 0.55, 0.80, 0.0, 2.55)     # blue bus-stop pillar
+    _add_box_mesh(m, -7.0, 7.0, 0.32, 0.40, 3.14, 3.28)     # blue route-number fascia accent
+    return m
+
+
+def build_rotary_assets():
+    """Generate procedural Japanese bus rotary surfaces, markings & canopy models/materials."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    textures = {
+        "jpst_rotary_asphalt": tex_rotary_asphalt(),
+        "jpst_rotary_paving": tex_rotary_paving(),
+        "jpst_rotary_grass": tex_rotary_grass(),
+        "jpst_rotary_paint": tex_rotary_paint(),
+        "jpst_rotary_bus_blue": tex_rotary_bus_blue(),
+    }
+    for name, tex in textures.items():
+        write_texture_set(name, tex)
+        (OUT / f"mat/{name}.mtl").write_text(MTL % {"n": name})
+    build_unit_slab_mesh(0.0, 0.025).write(OUT / "msh/jpst_rotary_asphalt_lod0.msh")
+    (OUT / "jpst_rotary_asphalt.mdl").write_text(_simple_mdl(
+        "jpst_rotary_asphalt_lod0", ["jpst_rotary_asphalt"], (0.0, 0.0, 0.0), (1.0, 1.0, 0.03),
+    ))
+    build_rotary_sidewalk_mesh().write(OUT / "msh/jpst_rotary_sidewalk_lod0.msh")
+    (OUT / "jpst_rotary_sidewalk.mdl").write_text(_simple_mdl(
+        "jpst_rotary_sidewalk_lod0", ["jpst_viaduct_concrete", "jpst_rotary_paving"], (0.0, 0.0, 0.0), (1.0, 1.0, 0.18),
+    ))
+    build_rotary_planter_mesh().write(OUT / "msh/jpst_rotary_planter_lod0.msh")
+    (OUT / "jpst_rotary_planter.mdl").write_text(_simple_mdl(
+        "jpst_rotary_planter_lod0", ["jpst_viaduct_concrete", "jpst_rotary_grass"], (0.0, 0.0, 0.0), (1.0, 1.0, 0.40),
+    ))
+    build_unit_slab_mesh(0.025, 0.045).write(OUT / "msh/jpst_rotary_marking_lod0.msh")
+    (OUT / "jpst_rotary_marking.mdl").write_text(_simple_mdl(
+        "jpst_rotary_marking_lod0", ["jpst_rotary_paint"], (0.0, 0.0, 0.02), (1.0, 1.0, 0.05),
+    ))
+    build_bus_canopy_mesh().write(OUT / "msh/jpst_bus_canopy_lod0.msh")
+    (OUT / "jpst_bus_canopy.mdl").write_text(_simple_mdl(
+        "jpst_bus_canopy_lod0",
+        ["jpst_bldg_alc", "jpst_concourse_frame", "jpst_concourse_glass", "jpst_rotary_bus_blue"],
+        (-7.0, 0.3, 0.0), (7.0, 3.6, 3.35),
+    ))
+    print("written rotary assets into", OUT)
+
+
 def main():
     import sys
     if "--concourse-only" in sys.argv:
@@ -1607,6 +1772,9 @@ def main():
         return
     if "--building-only" in sys.argv:
         build_modern_building_assets()
+        return
+    if "--rotary-only" in sys.argv:
+        build_rotary_assets()
         return
     OUT.mkdir(parents=True, exist_ok=True)
     textures = {"jpst_platform_floor": tex_floor(), "jpst_platform_edge": tex_edge(),

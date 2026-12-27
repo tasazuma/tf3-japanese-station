@@ -1136,6 +1136,16 @@ local function ldir(t, x, y, z)
 	return { t[1] * x + t[5] * y + t[9] * z, t[2] * x + t[6] * y + t[10] * z, t[3] * x + t[7] * y + t[11] * z }
 end
 
+local ROTARY_ASPHALT_MODEL = "jpst_station::/stations/jpst/perron/jpst_rotary_asphalt.mdl"
+local ROTARY_SIDEWALK_MODEL = "jpst_station::/stations/jpst/perron/jpst_rotary_sidewalk.mdl"
+local ROTARY_PLANTER_MODEL = "jpst_station::/stations/jpst/perron/jpst_rotary_planter.mdl"
+local ROTARY_MARKING_MODEL = "jpst_station::/stations/jpst/perron/jpst_rotary_marking.mdl"
+
+local function addRotaryRect(cs, transform, mdl, x0, y0, x1, y1, tag)
+	if x1 <= x0 + 0.01 or y1 <= y0 + 0.01 then return end
+	addModelTo(cs.models, mdl, transform, { x1 - x0, 0, 0, 0, 0, y1 - y0, 0, 0, 0, 0, 1, 0, x0, y0, 0, 1 }, tag)
+end
+
 local function updateBusRotary(captureParams, result, transform, tag, slotId, addModel, constrParams)
 	local J = result.jpst
 	local L = J.layout
@@ -1163,10 +1173,10 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 	local stubExt = hasBehind and 0 or layout.ROTARY.STUB_EXT
 	local stubY = -hy - stubExt
 
-	addBox(cs, transform, -hx, -hy, hx, g.kerbY, nil, align, cfg.ground or ROTARY_GROUND)
-	addBox(cs, transform, -hx, g.kerbY, hx, hy, nil, align, sidewalk)
+	addBox(cs, transform, -hx, -hy, hx, g.kerbY, 4, align, cfg.ground or ROTARY_GROUND, 2)
+	addBox(cs, transform, -hx, g.kerbY, hx, hy, 4, align, sidewalk, 2)
 	if stubExt > 0 then
-		addBox(cs, transform, g.entryX - 6, stubY, g.entryX + 6, -hy, nil, align, nil)
+		addBox(cs, transform, g.entryX - 6, stubY, g.entryX + 6, -hy, 4, align, nil, 2)
 	end
 	for _, r in ipairs(g.rows) do
 		if r.isIsland then
@@ -1178,18 +1188,72 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 		addBox(cs, transform, is[1], is[2], is[3], is[4], nil, align, cfg.islandGround or ROTARY_ISLAND)
 	end
 
+	-- 3D Japanese rotary surfaces: dark asphalt, raised tiled sidewalks/islands, planter & crisp white road markings
+	if cfg.surfaces ~= false then
+		addRotaryRect(cs, transform, ROTARY_ASPHALT_MODEL, -hx, -hy, hx, g.kerbY, tag)
+		addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, -hx, g.kerbY, hx, hy, tag)
+		-- raised perimeter sidewalks along the left/right edges
+		addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, -hx, -hy, -hx + 2.0, g.kerbY, tag)
+		addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, hx - 2.0, -hy, hx, g.kerbY, tag)
+		for _, r in ipairs(g.rows) do
+			if r.isIsland then
+				addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, -g.stopX, r.kerbY, g.stopX, r.topY, tag)
+			end
+		end
+		if is[3] > is[1] and is[4] > is[2] then
+			addRotaryRect(cs, transform, ROTARY_PLANTER_MODEL, is[1], is[2], is[3], is[4], tag)
+		end
+		-- outer road edge lines
+		addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, -hx + 2.3, -hy + 0.4, -hx + 2.5, g.kerbY - 0.3, tag)
+		addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, hx - 2.5, -hy + 0.4, hx - 2.3, g.kerbY - 0.3, tag)
+		-- bus stop bay boxes & dashed bypass-lane dividers
+		for _, r in ipairs(g.rows) do
+			for _, st in ipairs(r.stops) do
+				local bx0, bx1 = st[2] + 3.5, st[1] - 3.5
+				if bx1 - bx0 > 4 then
+					addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, bx0, r.kerbY - 3.6, bx1, r.kerbY - 3.4, tag)
+					addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, bx0, r.kerbY - 3.6, bx0 + 0.2, r.kerbY - 0.3, tag)
+					addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, bx1 - 0.2, r.kerbY - 3.6, bx1, r.kerbY - 0.3, tag)
+				end
+			end
+			if r.useBypass then
+				local dy = (r.stopY + r.passY) / 2
+				local x = -g.stopX + 2
+				while x < g.stopX - 4 do
+					addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, x, dy - 0.1, x + 2.8, dy + 0.1, tag)
+					x = x + 5.6
+				end
+			end
+		end
+		-- zebra crosswalks (横断歩道) between boarding rows for multi-island bus pools
+		if #g.rows >= 2 then
+			local cy0, cy1 = g.rows[2].topY + 0.8, g.rows[1].kerbY - 0.8
+			for s = f.seg, f.seg + w - 1 do
+				local cx = layout.forecourtColumnX(f.side, f.seg, w, s)
+				local y = cy0
+				while y + 0.45 <= cy1 do
+					addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, cx - 1.8, y, cx + 1.8, y + 0.45, tag)
+					y = y + 0.95
+				end
+			end
+		end
+		-- exit stop line (停止線) & entry/exit centre divider
+		addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.entryX - 4.4, g.entryY + 0.4, g.entryX - 0.4, g.entryY + 0.85, tag)
+		addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, g.entryX - 0.12, g.entryY - 0.5, g.entryX + 0.12, g.entryY + 2.5, tag)
+	end
+
 	for _, r in ipairs(g.rows) do
 		for _, st in ipairs(r.stops) do
 			local cx = (st[1] + st[2]) / 2
 			for _, m in ipairs(cfg.stopModels or {}) do
 				local id, t = buildingModelTransf(m)
-				addModelTo(cs.models, id, transform, transf.mul(transf.transl(vec3.new(cx, r.kerbY, 0)), t), tag)
+				addModelTo(cs.models, id, transform, transf.mul(transf.transl(vec3.new(cx, r.kerbY, 0.18)), t), tag)
 			end
 		end
 	end
 	for _, m in ipairs(cfg.models or {}) do
 		local id, t = buildingModelTransf(m)
-		addModelTo(cs.models, id, transform, t, tag)
+		addModelTo(cs.models, id, transform, transf.mul(transf.transl(vec3.new(0, 0, 0.35)), t), tag)
 	end
 
 	-- street stub: outer node snaps to a road; its two driving lanes meet the loop at x = g.entryX +-2.5
@@ -1370,8 +1434,8 @@ local function updateBusBay(captureParams, result, transform, tag, slotId, addMo
 	transform = layout.forecourtTransf(L, f.side, f.seg, f.d, w, h, f.level)
 	local align = cfg.terrain or "EQUAL"
 
-	addBox(cs, transform, -hx, roadY - 3.5, hx, kerbY, nil, align, cfg.ground or ROTARY_GROUND)
-	addBox(cs, transform, -hx, kerbY, hx, hy, nil, align, cfg.sidewalkGround or ROTARY_SIDEWALK)
+	addBox(cs, transform, -hx, roadY - 3.5, hx, kerbY, 4, align, cfg.ground or ROTARY_GROUND, 2)
+	addBox(cs, transform, -hx, kerbY, hx, hy, 4, align, cfg.sidewalkGround or ROTARY_SIDEWALK, 2)
 
 	-- bus lane stops: cell column boundaries clipped to the straight, from +X to -X
 	local stops = {}
@@ -1380,11 +1444,23 @@ local function updateBusBay(captureParams, result, transform, tag, slotId, addMo
 		local x0 = math.max(-hx + i * C, -stopX)
 		if x1 - x0 > 1 then stops[#stops + 1] = { x1, x0 } end
 	end
+	if cfg.surfaces ~= false then
+		addRotaryRect(cs, transform, ROTARY_ASPHALT_MODEL, -hx, roadY - 3.5, hx, kerbY, tag)
+		addRotaryRect(cs, transform, ROTARY_SIDEWALK_MODEL, -hx, kerbY, hx, hy, tag)
+		for _, st in ipairs(stops) do
+			local bx0, bx1 = st[2] + 3.5, st[1] - 3.5
+			if bx1 - bx0 > 4 then
+				addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, bx0, kerbY - 3.6, bx1, kerbY - 3.4, tag)
+				addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, bx0, kerbY - 3.6, bx0 + 0.2, kerbY - 0.3, tag)
+				addRotaryRect(cs, transform, ROTARY_MARKING_MODEL, bx1 - 0.2, kerbY - 3.6, bx1, kerbY - 0.3, tag)
+			end
+		end
+	end
 	for _, st in ipairs(stops) do
 		for _, m in ipairs(cfg.stopModels or {}) do
 			local id, t = buildingModelTransf(m)
 			addModelTo(cs.models, id, transform,
-				transf.mul(transf.transl(vec3.new((st[1] + st[2]) / 2, kerbY, 0)), t), tag)
+				transf.mul(transf.transl(vec3.new((st[1] + st[2]) / 2, kerbY, 0.18)), t), tag)
 		end
 	end
 	for _, m in ipairs(cfg.models or {}) do
