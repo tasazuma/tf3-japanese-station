@@ -1159,10 +1159,152 @@ def build_concourse_assets():
     print("written concourse assets into", OUT)
 
 
+def tex_viaduct_concrete(n=64):
+    """Japanese RC viaduct weathered concrete with subtle horizontal formwork seams."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        seam = (y % 16 == 0)
+        for x in range(n):
+            streak = int(7 * hash01(x // 2, 0))
+            c = (138 if seam else 156) + int(10 * hash01(x, y)) - streak
+            ra.append((c, c - 1, c - 4))
+            rh.append(-0.25 if seam else 0.0)
+            rm.append((0, 48, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_viaduct_concrete_dark(n=32):
+    """Darker weathered concrete for column plinths and girder undersides."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        for x in range(n):
+            c = 112 + int(10 * hash01(x, y))
+            ra.append((c, c - 1, c - 3))
+            rh.append(0.0)
+            rm.append((0, 42, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def tex_under_shop_wall(n=64):
+    """Warm Japanese under-viaduct tile/brick facade (beige-terracotta courses)."""
+    alb, hm, mga = [], [], []
+    for y in range(n):
+        ra, rh, rm = [], [], []
+        row_seam = (y % 8 == 0)
+        off = 8 if ((y // 8) % 2) else 0
+        for x in range(n):
+            col_seam = ((x + off) % 16 == 0)
+            if row_seam or col_seam:
+                ra.append((150, 140, 128))
+                rh.append(-0.3)
+            else:
+                j = int(8 * hash01((x + off) // 16, y // 8)) + int(4 * hash01(x, y))
+                ra.append((186 + j, 168 + j, 146 + j))
+                rh.append(0.0)
+            rm.append((0, 70, 255))
+        alb.append(ra); hm.append(rh); mga.append(rm)
+    return alb, normal_from_height(hm, 1.0), mga
+
+
+def build_viaduct_column_mesh():
+    """Japanese RC rigid-frame viaduct column centred at (0,0), Z 0..7.6 (auto-scaled for 3F)."""
+    m = Mesh()
+    # submesh 0: main RC shaft + upper haunch
+    m.submesh()
+    _add_box_mesh(m, -0.48, 0.48, -0.48, 0.48, 0.45, 6.90)  # column shaft
+    _add_box_mesh(m, -0.58, 0.58, -0.54, 0.54, 6.90, 7.60)  # upper capital / haunch
+    # submesh 1: darker base plinth
+    m.submesh()
+    _add_box_mesh(m, -0.58, 0.58, -0.58, 0.58, 0.0, 0.45)   # base plinth
+    # submesh 2: dark steel vertical drainage pipe along +Y face
+    m.submesh()
+    _add_box_mesh(m, -0.07, 0.07, 0.48, 0.58, 0.45, 7.55)
+    return m
+
+
+def build_viaduct_beam_mesh():
+    """Japanese RC transverse viaduct beam: X 0..1 (stretched across block), Y -0.5..0.5, Z -1..0."""
+    m = Mesh()
+    # submesh 0: main RC beam
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, -0.48, 0.48, -0.90, 0.0)
+    # submesh 1: darker bottom soffit rib
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, -0.38, 0.38, -1.0, -0.90)
+    return m
+
+
+def build_under_shop_mesh():
+    """Unit Japanese under-viaduct shop facade: X 0..1 (depth), Y 0..1 (length), Z 0..1 (height)."""
+    m = Mesh()
+    # submesh 0: warm tile/brick facade (plinth, pilasters, middle shop divider, inner core)
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.0, 0.10)         # plinth
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 0.05, 0.10, 0.92)       # left pilaster
+    _add_box_mesh(m, 0.0, 1.0, 0.475, 0.525, 0.10, 0.92)    # center divider (2 shops per unit)
+    _add_box_mesh(m, 0.0, 1.0, 0.95, 1.0, 0.10, 0.92)       # right pilaster
+    _add_box_mesh(m, 0.08, 0.92, 0.05, 0.95, 0.10, 0.72)    # inner core
+    # submesh 1: dark signboard fascia, projecting awning eave (庇), and storefront mullions
+    m.submesh()
+    _add_box_mesh(m, -0.02, 1.02, 0.0, 1.0, 0.74, 0.92)     # signboard band
+    _add_box_mesh(m, -0.14, 1.14, 0.0, 1.0, 0.69, 0.75)     # projecting awning / eave
+    for ym in (0.26, 0.74):
+        _add_box_mesh(m, 0.0, 1.0, ym - 0.012, ym + 0.012, 0.10, 0.69)
+    # submesh 2: warm-lit storefront display windows (both X=0 and X=1 faces)
+    m.submesh()
+    _add_box_mesh(m, 0.02, 0.08, 0.05, 0.475, 0.10, 0.69)
+    _add_box_mesh(m, 0.02, 0.08, 0.525, 0.95, 0.10, 0.69)
+    _add_box_mesh(m, 0.92, 0.98, 0.05, 0.475, 0.10, 0.69)
+    _add_box_mesh(m, 0.92, 0.98, 0.525, 0.95, 0.10, 0.69)
+    # submesh 3: concrete roof cap
+    m.submesh()
+    _add_box_mesh(m, 0.0, 1.0, 0.0, 1.0, 0.92, 1.0)
+    return m
+
+
+def build_viaduct_assets():
+    """Generate procedural Japanese rigid-frame viaduct & under-viaduct shop facade models/materials."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    textures = {
+        "jpst_viaduct_concrete": tex_viaduct_concrete(),
+        "jpst_viaduct_concrete_dark": tex_viaduct_concrete_dark(),
+        "jpst_under_shop_wall": tex_under_shop_wall(),
+    }
+    for name, tex in textures.items():
+        write_texture_set(name, tex)
+        (OUT / f"mat/{name}.mtl").write_text(MTL % {"n": name})
+    build_viaduct_column_mesh().write(OUT / "msh/jpst_viaduct_column_lod0.msh")
+    (OUT / "jpst_viaduct_column.mdl").write_text(_simple_mdl(
+        "jpst_viaduct_column_lod0",
+        ["jpst_viaduct_concrete", "jpst_viaduct_concrete_dark", "jpst_concourse_frame"],
+        (-0.58, -0.58, 0.0), (0.58, 0.58, 7.6),
+    ))
+    build_viaduct_beam_mesh().write(OUT / "msh/jpst_viaduct_beam_lod0.msh")
+    (OUT / "jpst_viaduct_beam.mdl").write_text(_simple_mdl(
+        "jpst_viaduct_beam_lod0",
+        ["jpst_viaduct_concrete", "jpst_viaduct_concrete_dark"],
+        (0.0, -0.48, -1.0), (1.0, 0.48, 0.0),
+    ))
+    build_under_shop_mesh().write(OUT / "msh/jpst_under_shop_lod0.msh")
+    (OUT / "jpst_under_shop.mdl").write_text(_simple_mdl(
+        "jpst_under_shop_lod0",
+        ["jpst_under_shop_wall", "jpst_concourse_frame", "jpst_concourse_shop_window", "jpst_viaduct_concrete"],
+        (-0.14, 0.0, 0.0), (1.14, 1.0, 1.0),
+    ))
+    print("written viaduct assets into", OUT)
+
+
 def main():
     import sys
     if "--concourse-only" in sys.argv:
         build_concourse_assets()
+        return
+    if "--viaduct-only" in sys.argv:
+        build_viaduct_assets()
         return
     OUT.mkdir(parents=True, exist_ok=True)
     textures = {"jpst_platform_floor": tex_floor(), "jpst_platform_edge": tex_edge(),
@@ -1178,6 +1320,7 @@ def main():
         write_texture_set(name, tex)
         (OUT / f"mat/{name}.mtl").write_text(MTL % {"n": name})
     build_concourse_assets()
+    build_viaduct_assets()
     mt = ["jpst_platform_floor", "jpst_platform_edge", "jpst_platform_tactile"]
     if EDGE_FBX.exists():
         mt.append("jpst_platform_edge_jp")

@@ -1484,15 +1484,15 @@ do
 		local r = build({ modulesByName = m })
 		local n, bad = 0, 0
 		for _, mdl in ipairs(r.cargoStation.models) do
-			if mdl.id:match("c_pillar_small_rep_m") then n = n + 1 end
+			if mdl.id:match("jpst_under_shop") then n = n + 1 end
 			for i = 1, 16 do if mdl.transf[i] ~= mdl.transf[i] then bad = bad + 1 end end
 		end
 		return n, bad, nIgnored(r)
 	end
 	local a, _, _ = count("jpst_underviaduct_pillars")
 	local b, bad, ign = count("jpst_underviaduct_shops")
-	-- 2 edges x 2 ranges x 2 crossed pieces per elevated block
-	print((b - a ~= 8 or bad > 0 or ign > 0) and "FAIL " or "", "under shops", b - a, bad, ign)
+	-- 2 edges x 2 ranges per elevated block
+	print((b - a ~= 4 or bad > 0 or ign > 0) and "FAIL " or "", "under shops", b - a, bad, ign)
 end
 
 -- under-viaduct exits = false: no linkable street exit

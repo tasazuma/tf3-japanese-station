@@ -872,30 +872,25 @@ end
 
 ASSET_RAIL = "::/assets/stations/rail/"
 TICKETS = "::/assets/stations/street/tickets_era_c_1.mdl"
-# Japanese rigid-frame viaduct (ラーメン高架橋) from the vanilla concrete pier piece c_pillar_small_rep_m
-# (x +-1.056, y 0..3, z 0..4). It only has its two +-X faces, so each box is two pieces crossed at 90 deg.
 UNDER_PILLAR = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl"
-# column 1 x 1 m centred on its foot, 7.6 m up to the deck bottom (ELEVATED_Z 10 - deck 2.4)
+# Japanese rigid-frame viaduct (ラーメン高架橋) & under-viaduct shop facade models (tools/gen_models.py)
 UNDER_COLUMNS = f'''{{
 				models = {{
-					{{ id = "{UNDER_PILLAR}", transf = {{ 1 / 2.112, 0, 0, 0, 0, 1 / 3, 0, 0, 0, 0, 7.6 / 4, 0, 0, -0.5, 0, 1 }} }},
-					{{ id = "{UNDER_PILLAR}", transf = {{ 0, 1 / 2.112, 0, 0, -1 / 3, 0, 0, 0, 0, 0, 7.6 / 4, 0, 0.5, 0, 0, 1 }} }},
+					{{ id = "{MOD}perron/jpst_viaduct_column.mdl", transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }} }},
 				}},
 				ys = {{ -15, -5, 5, 15 }}, minGap = 6,
 			}}'''
 # beam 1 m wide, 1 m deep under the deck, X 0..1 (stretched across the block)
 UNDER_BEAMS = f'''{{
 				models = {{
-					{{ id = "{UNDER_PILLAR}", transf = {{ 0, -1 / 2.112, 0, 0, 1 / 3, 0, 0, 0, 0, 0, 1 / 4, 0, 0, 0, -1, 1 }} }},
-					{{ id = "{UNDER_PILLAR}", transf = {{ 0, 0, 1 / 2.112, 0, 1 / 3, 0, 0, 0, 0, 1 / 4, 0, 0, 0, -0.5, -0.5, 1 }} }},
+					{{ id = "{MOD}perron/jpst_viaduct_beam.mdl", transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }} }},
 				}},
 			}}'''
-# shop unit: unit cube X 0..1, Y 0..1, Z 0..1 (two crossed pieces), scaled by the update script.
+# shop unit: unit cube X 0..1 (depth), Y 0..1 (length), Z 0..1 (height), scaled by the update script.
 # Gaps at y = 0 +-8 keep the cross lane and the street exits free.
 UNDER_SHOPS = f'''{{
 				models = {{
-					{{ id = "{UNDER_PILLAR}", transf = {{ 1 / 2.112, 0, 0, 0, 0, 1 / 3, 0, 0, 0, 0, 1 / 4, 0, 0.5, 0, 0, 1 }} }},
-					{{ id = "{UNDER_PILLAR}", transf = {{ 0, 1 / 2.112, 0, 0, -1 / 3, 0, 0, 0, 0, 0, 1 / 4, 0, 1, 0.5, 0, 1 }} }},
+					{{ id = "{MOD}perron/jpst_under_shop.mdl", transf = {{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }} }},
 				}},
 				depth = 2.5, height = 3.5,
 				ranges = {{ {{ -19.5, -8.5 }}, {{ 8.5, 19.5 }} }},

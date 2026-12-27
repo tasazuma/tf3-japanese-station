@@ -34,15 +34,13 @@ function data()
 			params = {
 				columns = {
 				models = {
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 1 / 2.112, 0, 0, 0, 0, 1 / 3, 0, 0, 0, 0, 7.6 / 4, 0, 0, -0.5, 0, 1 } },
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 0, 1 / 2.112, 0, 0, -1 / 3, 0, 0, 0, 0, 0, 7.6 / 4, 0, 0.5, 0, 0, 1 } },
+					{ id = "jpst_station::/stations/jpst/perron/jpst_viaduct_column.mdl", transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } },
 				},
 				ys = { -15, -5, 5, 15 }, minGap = 6,
 			},
 				beams = {
 				models = {
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 0, -1 / 2.112, 0, 0, 1 / 3, 0, 0, 0, 0, 0, 1 / 4, 0, 0, 0, -1, 1 } },
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 0, 0, 1 / 2.112, 0, 1 / 3, 0, 0, 0, 0, 1 / 4, 0, 0, 0, -0.5, -0.5, 1 } },
+					{ id = "jpst_station::/stations/jpst/perron/jpst_viaduct_beam.mdl", transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } },
 				},
 			},
 				exitModels = {
@@ -54,8 +52,7 @@ function data()
 				hallModels = {},
 				shops = {
 				models = {
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 1 / 2.112, 0, 0, 0, 0, 1 / 3, 0, 0, 0, 0, 1 / 4, 0, 0.5, 0, 0, 1 } },
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 0, 1 / 2.112, 0, 0, -1 / 3, 0, 0, 0, 0, 0, 1 / 4, 0, 1, 0.5, 0, 1 } },
+					{ id = "jpst_station::/stations/jpst/perron/jpst_under_shop.mdl", transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } },
 				},
 				depth = 2.5, height = 3.5,
 				ranges = { { -19.5, -8.5 }, { 8.5, 19.5 } },
@@ -67,15 +64,13 @@ function data()
 			params = {
 				columns = {
 				models = {
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 1 / 2.112, 0, 0, 0, 0, 1 / 3, 0, 0, 0, 0, 7.6 / 4, 0, 0, -0.5, 0, 1 } },
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 0, 1 / 2.112, 0, 0, -1 / 3, 0, 0, 0, 0, 0, 7.6 / 4, 0, 0.5, 0, 0, 1 } },
+					{ id = "jpst_station::/stations/jpst/perron/jpst_viaduct_column.mdl", transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } },
 				},
 				ys = { -15, -5, 5, 15 }, minGap = 6,
 			},
 				beams = {
 				models = {
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 0, -1 / 2.112, 0, 0, 1 / 3, 0, 0, 0, 0, 0, 1 / 4, 0, 0, 0, -1, 1 } },
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 0, 0, 1 / 2.112, 0, 1 / 3, 0, 0, 0, 0, 1 / 4, 0, 0, 0, -0.5, -0.5, 1 } },
+					{ id = "jpst_station::/stations/jpst/perron/jpst_viaduct_beam.mdl", transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } },
 				},
 			},
 				exitModels = {
@@ -87,8 +82,7 @@ function data()
 				hallModels = {},
 				shops = {
 				models = {
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 1 / 2.112, 0, 0, 0, 0, 1 / 3, 0, 0, 0, 0, 1 / 4, 0, 0.5, 0, 0, 1 } },
-					{ id = "::/infrastructure/bridge/concrete/c_pillar_small_rep_m.mdl", transf = { 0, 1 / 2.112, 0, 0, -1 / 3, 0, 0, 0, 0, 0, 1 / 4, 0, 1, 0.5, 0, 1 } },
+					{ id = "jpst_station::/stations/jpst/perron/jpst_under_shop.mdl", transf = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } },
 				},
 				depth = 2.5, height = 3.5,
 				ranges = { { -19.5, -8.5 }, { 8.5, 19.5 } },
