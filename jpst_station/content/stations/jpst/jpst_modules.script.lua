@@ -1144,7 +1144,7 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 	local cs = result.cargoStation
 	local cfg = captureParams or {}
 	local w, h = f.w, f.h
-	local g = layout.rotaryGeometry(w, h)
+	local g = layout.rotaryGeometry(w, h, cfg.entrySide)
 	local hx, hy = g.hx, g.hy
 	transform = layout.forecourtTransf(L, f.side, f.seg, f.d, w, h)
 	local align = cfg.terrain or "EQUAL"
@@ -1166,7 +1166,7 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 	addBox(cs, transform, -hx, -hy, hx, g.kerbY, nil, align, cfg.ground or ROTARY_GROUND)
 	addBox(cs, transform, -hx, g.kerbY, hx, hy, nil, align, sidewalk)
 	if stubExt > 0 then
-		addBox(cs, transform, -6, stubY, 6, -hy, nil, align, nil)
+		addBox(cs, transform, g.entryX - 6, stubY, g.entryX + 6, -hy, nil, align, nil)
 	end
 	for _, r in ipairs(g.rows) do
 		if r.isIsland then
@@ -1192,7 +1192,7 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 		addModelTo(cs.models, id, transform, t, tag)
 	end
 
-	-- street stub: outer node snaps to a road; its two driving lanes meet the loop at x = +-2.5
+	-- street stub: outer node snaps to a road; its two driving lanes meet the loop at x = g.entryX +-2.5
 	J.streets = J.streets or {}
 	local tng = ldir(transform, 0, g.entryY - stubY, 0)
 	table.insert(J.streets, {
@@ -1201,7 +1201,7 @@ local function updateBusRotary(captureParams, result, transform, tag, slotId, ad
 			type = cfg.streetTemplate or "::/infrastructure/street/constructions/entrance_new.street_template",
 			tramTrackType = "NO",
 		},
-		edges = { { lpt(transform, 0, stubY, 0), tng }, { lpt(transform, 0, g.entryY, 0), tng } },
+		edges = { { lpt(transform, g.entryX, stubY, 0), tng }, { lpt(transform, g.entryX, g.entryY, 0), tng } },
 		snapNodes = { 0 },
 	})
 

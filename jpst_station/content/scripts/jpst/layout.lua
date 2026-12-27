@@ -679,7 +679,7 @@ layout.ROTARY = {
 	TAPER = 4,       -- lane-change taper into/out of each stop pocket
 }
 
-function layout.rotaryGeometry(w, h)
+function layout.rotaryGeometry(w, h, entrySide)
 	local R = layout.ROTARY
 	local C = layout.FORECOURT_CELL
 	local hx, hy = w * C / 2, h * C / 2
@@ -687,6 +687,13 @@ function layout.rotaryGeometry(w, h)
 	g.entryY = -hy + R.ENTRY
 	g.stopX = hx - R.TURN
 	g.taper = R.TAPER
+	if entrySide == "left" and w >= 2 then
+		g.entryX = -(hx - 12)
+	elseif entrySide == "right" and w >= 2 then
+		g.entryX = hx - 12
+	else
+		g.entryX = 0
+	end
 
 	local function makeStops()
 		local stops = {}
@@ -723,19 +730,28 @@ function layout.rotaryGeometry(w, h)
 	local rLast = g.rows[#g.rows]
 	g.kerbY, g.stopY, g.walkY, g.stops = r1.kerbY, r1.stopY, r1.walkY, r1.stops
 
-	if #g.rows == 1 then
-		local midY = (g.entryY + 4 + r1.laneY) / 2
-		g.inbound = { { 2.5, g.entryY, 0 }, { hx - 9, g.entryY + 4, 0 }, { hx - 6, midY, 0 }, { g.stopX, r1.laneY, 0 } }
+	local exIn, exOut = g.entryX + 2.5, g.entryX - 2.5
+	local midY = (g.entryY + 4 + rLast.laneY) / 2
+	if #g.rows >= 2 then g.distX = hx - 6 end
+	local endX = (#g.rows == 1) and g.stopX or g.distX
+	local sideX = hx - 6
+
+	if g.entryX < 0 then
+		-- Left-stem P-shape: inbound sweeps right under the island, outbound drops straight down the left stem
+		g.inbound = { { exIn, g.entryY, 0 }, { exIn + 8, g.entryY + 4, 0 }, { hx - 9, g.entryY + 4, 0 }, { sideX, midY, 0 }, { endX, rLast.laneY, 0 } }
+		g.outbound = { { -endX, rLast.laneY, 0 }, { -sideX, midY, 0 }, { exOut, g.entryY + 4, 0 }, { exOut, g.entryY, 0 } }
+	elseif g.entryX > 0 then
+		-- Right-stem P-shape (q-shape): inbound climbs straight up the right stem, outbound sweeps right under the island
+		g.inbound = { { exIn, g.entryY, 0 }, { exIn, g.entryY + 4, 0 }, { sideX, midY, 0 }, { endX, rLast.laneY, 0 } }
+		g.outbound = { { -endX, rLast.laneY, 0 }, { -sideX, midY, 0 }, { -(hx - 9), g.entryY + 4, 0 }, { exOut - 8, g.entryY + 4, 0 }, { exOut, g.entryY, 0 } }
 	else
-		-- Multi-island distributor: enter up the +X edge to the lowest row's laneY, then branch to every row
-		g.distX = hx - 6
-		local midY = (g.entryY + 4 + rLast.laneY) / 2
-		g.inbound = { { 2.5, g.entryY, 0 }, { hx - 9, g.entryY + 4, 0 }, { g.distX, midY, 0 }, { g.distX, rLast.laneY, 0 } }
-	end
-	g.outbound = {}
-	for i = #g.inbound, 1, -1 do
-		local p = g.inbound[i]
-		g.outbound[#g.outbound + 1] = { -p[1], p[2], 0 }
+		-- Center T-shape (default)
+		g.inbound = { { 2.5, g.entryY, 0 }, { hx - 9, g.entryY + 4, 0 }, { sideX, midY, 0 }, { endX, rLast.laneY, 0 } }
+		g.outbound = {}
+		for i = #g.inbound, 1, -1 do
+			local p = g.inbound[i]
+			g.outbound[#g.outbound + 1] = { -p[1], p[2], 0 }
+		end
 	end
 	g.island = { -(hx - 13), g.entryY + 7, hx - 13, rLast.laneY - 3.5 }
 	return g
